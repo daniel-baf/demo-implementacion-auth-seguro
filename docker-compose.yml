@@ -1,0 +1,40 @@
+services:
+  server:
+    build: ./server
+    # Bind-mounted data dir: the SQLite file and the demo credentials file
+    # (.seed-output.json) live on the host for easy inspection and cleanup.
+    user: "1000:1000"
+    environment:
+      JWT_SECRET: ${JWT_SECRET:-local-demo-secret-change-me}
+      RP_ID: ${RP_ID:-localhost}
+      ORIGIN: ${ORIGIN:-http://localhost:8080}
+      PORT: 3000
+      HOST: 0.0.0.0
+    volumes:
+      - ./server/data:/app/data
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+
+  web:
+    build:
+      context: ./web
+      args:
+        # Baked into the JS bundle at build time — same-origin API via nginx
+        VITE_API_URL: /api
+    ports:
+      - "8080:80"
+    depends_on:
+      server:
+        condition: service_healthy

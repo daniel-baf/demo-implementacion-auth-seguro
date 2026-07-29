@@ -1,0 +1,6 @@
+node_modules
+data
+.seed-output.json
+npm-debug.log
+Dockerfile
+.dockerignore

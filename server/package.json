@@ -1,0 +1,24 @@
+{
+  "name": "notas-seguras-server",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "node --watch src/index.js",
+    "start": "node src/index.js",
+    "seed": "node src/seed.js",
+    "credentials": "node src/show-credentials.js",
+    "code": "node src/totp-code.js",
+    "test": "node --test 'test/*.test.js'"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.3.0",
+    "@fastify/jwt": "^10.2.1",
+    "@simplewebauthn/server": "^13.3.2",
+    "better-sqlite3": "^13.0.2",
+    "fastify": "^5.10.0",
+    "fastify-plugin": "^6.0.0",
+    "otplib": "^13.4.1",
+    "qrcode": "^1.5.4"
+  }
+}
