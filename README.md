@@ -14,6 +14,22 @@ App de notas para demostrar en clase:
 - **Ciclo de vida del JWT**: revocación de sesiones **inmediata** desde el panel admin
   (el JWT lleva claim `sid` y cada request valida la sesión contra SQLite)
 
+## Documentación
+
+La explicación técnica completa —con diagramas Mermaid— está en [`docs/`](./docs/):
+
+| # | Documento | Qué responde |
+|---|---|---|
+| 01 | [Arquitectura e infraestructura](./docs/01-arquitectura-e-infraestructura.md) | Contenedores, proxy nginx, anatomía de una petición, CI |
+| 02 | [Modelo de datos](./docs/02-modelo-de-datos.md) | Esquema SQLite y qué garantiza cada tabla |
+| 03 | [Flujos de autenticación](./docs/03-flujos-de-autenticacion.md) | Registro, login en 2 pasos, refresh, logout, endpoints |
+| 04 | [MFA — TOTP y WebAuthn](./docs/04-mfa.md) | Enrolamiento, verificación y por qué WebAuthn resiste el phishing |
+| 05 | [Autorización — RBAC y ABAC](./docs/05-autorizacion-rbac-abac.md) | Quién ve qué, y dónde se decide |
+| 06 | [Ciclo de vida del JWT](./docs/06-ciclo-de-vida-del-jwt.md) | Sesiones, rotación de refresh y revocación inmediata |
+| 07 | [Recuperación y preguntas de seguridad](./docs/07-recuperacion-y-preguntas-de-seguridad.md) | El anti-patrón, con datos y con la ruta de ataque real |
+| 08 | [Stack tecnológico](./docs/08-stack-tecnologico.md) | Qué se eligió, qué alternativas había, qué se sacrificó |
+| 09 | [Limitaciones y deuda de seguridad](./docs/09-limitaciones-y-deuda-de-seguridad.md) | Inventario honesto de lo que falta para producción |
+
 ## Levantar todo (1 comando)
 
 ```bash
@@ -91,6 +107,7 @@ node scripts/smoke-test.mjs http://localhost:8080/api
 ## Estructura
 
 ```
+docs/          documentación técnica con diagramas Mermaid
 server/        Fastify + SQLite (better-sqlite3) — auth, MFA, notas, admin
 server/test/   tests unitarios (node:test) — política de passwords, scrypt,
                sesiones/rotación/revocación, challenges
