@@ -18,9 +18,19 @@ CREATE TABLE IF NOT EXISTS users (
   department TEXT NOT NULL DEFAULT 'general',
   security_question TEXT NOT NULL,
   security_answer_hash TEXT NOT NULL,
-  mfa_type TEXT CHECK (mfa_type IN ('totp','webauthn')),
-  totp_secret TEXT,
+  phone_encrypted TEXT,
+  email_encrypted TEXT,
+  dpi_encrypted TEXT,
+  is_candidate INTEGER NOT NULL DEFAULT 0,
   mfa_enrolled_at INTEGER,
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+
+CREATE TABLE IF NOT EXISTS totp_credentials (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  secret TEXT NOT NULL,
+  label TEXT NOT NULL DEFAULT 'Authenticator App',
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
@@ -31,15 +41,30 @@ CREATE TABLE IF NOT EXISTS webauthn_credentials (
   public_key BLOB NOT NULL,
   counter INTEGER NOT NULL DEFAULT 0,
   transports TEXT,
+  label TEXT NOT NULL DEFAULT 'Passkey',
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
-CREATE TABLE IF NOT EXISTS notes (
+CREATE TABLE IF NOT EXISTS elections (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
-  owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  department TEXT NOT NULL,
   title TEXT NOT NULL,
-  content TEXT NOT NULL,
-  visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','department')),
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','closed')),
+  created_at INTEGER NOT NULL DEFAULT (unixepoch())
+);
+
+CREATE TABLE IF NOT EXISTS election_blind_salts (
+  election_id INTEGER PRIMARY KEY REFERENCES elections(id) ON DELETE CASCADE,
+  salt TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS votes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  election_id INTEGER NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
+  voter_proof TEXT UNIQUE NOT NULL,
+  blind_voter_id TEXT NOT NULL,
+  candidate_id INTEGER NOT NULL REFERENCES users(id),
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
@@ -60,7 +85,10 @@ CREATE TABLE IF NOT EXISTS challenges (
   expires_at INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_notes_owner ON notes(owner_id);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_elections_dept_active
+  ON elections(department) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS idx_votes_election ON votes(election_id);
+CREATE INDEX IF NOT EXISTS idx_totp_user ON totp_credentials(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_sessions_refresh ON sessions(refresh_token_hash);
 `);

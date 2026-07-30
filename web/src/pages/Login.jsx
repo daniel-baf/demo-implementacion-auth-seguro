@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { startAuthentication } from '@simplewebauthn/browser';
-import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography, Chip } from '@mui/material';
 import { apiFetch, saveTokens, fetchMe } from '../api.js';
 import { pastel } from '../theme.js';
 
@@ -11,7 +11,8 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [mfaTicket, setMfaTicket] = useState(null);
-  const [mfaType, setMfaType] = useState(null);
+  const [availableMethods, setAvailableMethods] = useState([]);
+  const [selectedMethod, setSelectedMethod] = useState(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -19,7 +20,7 @@ export default function Login() {
   async function finishLogin(data) {
     saveTokens(data);
     await fetchMe();
-    navigate('/notas');
+    navigate('/elecciones');
   }
 
   async function handlePasswordLogin(e) {
@@ -38,11 +39,11 @@ export default function Login() {
       return;
     }
     if (status !== 200) {
-      setError(data?.error || 'Credenciales inválidas');
+      setError(data?.error || 'Credenciales invalidas');
       return;
     }
     setMfaTicket(data.mfaTicket);
-    setMfaType(data.mfaType);
+    setAvailableMethods(data.availableMethods || []);
   }
 
   async function handleTotpLogin(e) {
@@ -56,7 +57,7 @@ export default function Login() {
     });
     setBusy(false);
     if (status !== 200) {
-      setError(data?.error || 'Código inválido');
+      setError(data?.error || 'Codigo invalido');
       return;
     }
     finishLogin(data);
@@ -80,7 +81,7 @@ export default function Login() {
         body: { ticket: mfaTicket, response: assertion },
         auth: false,
       });
-      if (verifyRes.status !== 200) throw new Error(verifyRes.data?.error || 'Verificación fallida');
+      if (verifyRes.status !== 200) throw new Error(verifyRes.data?.error || 'Verificacion fallida');
       finishLogin(verifyRes.data);
     } catch (err) {
       setError(err.message);
@@ -89,20 +90,23 @@ export default function Login() {
     }
   }
 
+  const totpMethods = availableMethods.filter((m) => m.type === 'totp');
+  const webauthnMethods = availableMethods.filter((m) => m.type === 'webauthn');
+
   return (
     <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
-      <Card sx={{ maxWidth: 460, width: '100%', backgroundColor: pastel.peach }}>
+      <Card sx={{ maxWidth: 520, width: '100%', backgroundColor: pastel.peach }}>
         <CardContent sx={{ p: 4 }}>
           <Typography variant="h3" gutterBottom>
-            Notas Seguras
+            Voto Seguro
           </Typography>
           <Typography variant="body1" sx={{ mb: 3, fontWeight: 500 }}>
-            Algo que sabes · algo que tienes · algo que eres
+            Tu voto es secreto. Tu identidad esta protegida.
           </Typography>
 
           {params.get('revoked') && (
             <Alert severity="error" sx={{ mb: 2 }}>
-              Tu sesión fue revocada por un administrador. Vuelve a iniciar sesión.
+              Tu sesion fue revocada por un administrador. Vuelve a iniciar sesion.
             </Alert>
           )}
           {error && (
@@ -121,7 +125,7 @@ export default function Login() {
                 autoFocus
               />
               <TextField
-                label="Contraseña"
+                label="Contrasena"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -131,13 +135,52 @@ export default function Login() {
                 Continuar
               </Button>
             </Box>
-          ) : mfaType === 'totp' ? (
-            <Box component="form" onSubmit={handleTotpLogin} sx={{ display: 'grid', gap: 2 }}>
+          ) : !selectedMethod ? (
+            <Box sx={{ display: 'grid', gap: 2 }}>
               <Typography fontWeight={700}>
-                Paso 2 — algo que TIENES: código de tu app autenticadora
+                Paso 2 — elige tu metodo de verificacion:
               </Typography>
+              {totpMethods.map((m) => (
+                <Button
+                  key={`totp-${m.id}`}
+                  variant="contained"
+                  color="info"
+                  size="large"
+                  onClick={() => setSelectedMethod({ ...m, handler: 'totp' })}
+                >
+                  {m.label} (TOTP)
+                </Button>
+              ))}
+              {webauthnMethods.map((m) => (
+                <Button
+                  key={`webauthn-${m.id}`}
+                  variant="contained"
+                  color="secondary"
+                  size="large"
+                  onClick={() => setSelectedMethod({ ...m, handler: 'webauthn' })}
+                >
+                  {m.label} (Biometria)
+                </Button>
+              ))}
+              <Button
+                variant="text"
+                onClick={() => {
+                  setMfaTicket(null);
+                  setAvailableMethods([]);
+                  setSelectedMethod(null);
+                }}
+              >
+                Volver
+              </Button>
+            </Box>
+          ) : selectedMethod.handler === 'totp' ? (
+            <Box component="form" onSubmit={handleTotpLogin} sx={{ display: 'grid', gap: 2 }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip label={selectedMethod.label} sx={{ backgroundColor: pastel.blue }} />
+                <Typography fontWeight={700}>Codigo de tu app autenticadora</Typography>
+              </Box>
               <TextField
-                label="Código de 6 dígitos"
+                label="Codigo de 6 digitos"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 inputProps={{ maxLength: 6, inputMode: 'numeric' }}
@@ -147,12 +190,16 @@ export default function Login() {
               <Button type="submit" variant="contained" color="success" disabled={busy} size="large">
                 Entrar
               </Button>
+              <Button variant="text" onClick={() => setSelectedMethod(null)}>
+                Elegir otro metodo
+              </Button>
             </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>
-              <Typography fontWeight={700}>
-                Paso 2 — algo que TIENES y algo que ERES: verifica tu identidad
-              </Typography>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip label={selectedMethod.label} sx={{ backgroundColor: pastel.pink }} />
+                <Typography fontWeight={700}>Verifica tu identidad</Typography>
+              </Box>
               <Button
                 variant="contained"
                 color="secondary"
@@ -160,7 +207,10 @@ export default function Login() {
                 disabled={busy}
                 onClick={handleWebAuthnLogin}
               >
-                Usar biometría del dispositivo
+                Usar biometria del dispositivo
+              </Button>
+              <Button variant="text" onClick={() => setSelectedMethod(null)}>
+                Elegir otro metodo
               </Button>
             </Box>
           )}
@@ -170,7 +220,7 @@ export default function Login() {
               Crear cuenta
             </Link>
             <Link component={RouterLink} to="/recuperar" fontWeight={700} color="inherit">
-              Olvidé mi contraseña
+              Olvide mi contrasena
             </Link>
           </Box>
         </CardContent>

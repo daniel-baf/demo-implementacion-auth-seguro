@@ -14,6 +14,7 @@ import {
   checkPasswordPolicy,
   normalizeSecurityAnswer,
 } from '../services/passwords.js';
+import { encryptField } from '../services/encryption.js';
 import {
   createSession,
   rotateSession,
@@ -62,11 +63,24 @@ function enrollGuard(app, request, reply) {
   return user;
 }
 
+function getAvailableMfa(userId) {
+  const totps = db
+    .prepare(`SELECT id, label, created_at FROM totp_credentials WHERE user_id = ?`)
+    .all(userId)
+    .map((t) => ({ ...t, type: 'totp' }));
+  const passkeys = db
+    .prepare(`SELECT id, label, created_at FROM webauthn_credentials WHERE user_id = ?`)
+    .all(userId)
+    .map((p) => ({ ...p, type: 'webauthn' }));
+  return [...totps, ...passkeys];
+}
+
 export default async function authRoutes(app) {
   // ---------- Registration ----------
 
   app.post('/register', async (request, reply) => {
-    const { username, password, department, securityQuestion, securityAnswer } = request.body || {};
+    const { username, password, department, securityQuestion, securityAnswer, phone, email, dpi } =
+      request.body || {};
 
     if (!USERNAME_RE.test(username || '')) {
       return reply.code(422).send({ error: 'username must be 3-32 chars [a-zA-Z0-9_.-]' });
@@ -78,20 +92,27 @@ export default async function authRoutes(app) {
     if (!securityQuestion?.trim() || !securityAnswer?.trim()) {
       return reply.code(422).send({ error: 'security question and answer are required' });
     }
+    if (!phone?.trim() || !email?.trim() || !dpi?.trim()) {
+      return reply.code(422).send({ error: 'phone, email and DPI are required' });
+    }
 
     let user;
     try {
       const result = db
         .prepare(
-          `INSERT INTO users (username, password_hash, department, security_question, security_answer_hash)
-           VALUES (?, ?, ?, ?, ?)`
+          `INSERT INTO users (username, password_hash, department, security_question, security_answer_hash,
+                              phone_encrypted, email_encrypted, dpi_encrypted)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           username,
           hashSecret(password),
           String(department || 'general').trim().toLowerCase(),
           securityQuestion.trim(),
-          hashSecret(normalizeSecurityAnswer(securityAnswer))
+          hashSecret(normalizeSecurityAnswer(securityAnswer)),
+          encryptField(phone.trim()),
+          encryptField(email.trim().toLowerCase()),
+          encryptField(dpi.trim())
         );
       user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(result.lastInsertRowid);
     } catch (err) {
@@ -115,8 +136,6 @@ export default async function authRoutes(app) {
     if (!user) return;
 
     const secret = generateSecret();
-    db.prepare(`UPDATE users SET totp_secret = ? WHERE id = ?`).run(secret, user.id);
-
     const otpauthUrl = generateURI({ secret, issuer: config.rpName, label: user.username });
     const qrDataUrl = await QRCode.toDataURL(otpauthUrl);
     return { secret, otpauthUrl, qrDataUrl };
@@ -126,17 +145,20 @@ export default async function authRoutes(app) {
     const user = enrollGuard(app, request, reply);
     if (!user) return;
 
-    const { code } = request.body || {};
-    const fresh = db.prepare(`SELECT * FROM users WHERE id = ?`).get(user.id);
-    const result = fresh.totp_secret
-      ? await verifyTotp({ secret: fresh.totp_secret, token: String(code || '') })
+    const { code, secret, label } = request.body || {};
+    const result = secret
+      ? await verifyTotp({ secret, token: String(code || '') })
       : { valid: false };
     if (!result.valid) {
       return reply.code(401).send({ error: 'invalid TOTP code' });
     }
-    db.prepare(
-      `UPDATE users SET mfa_type = 'totp', mfa_enrolled_at = unixepoch() WHERE id = ?`
-    ).run(user.id);
+
+    db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
+      user.id,
+      secret,
+      label || 'Authenticator App'
+    );
+    db.prepare(`UPDATE users SET mfa_enrolled_at = unixepoch() WHERE id = ?`).run(user.id);
     return { enrolled: true, mfaType: 'totp' };
   });
 
@@ -166,7 +188,7 @@ export default async function authRoutes(app) {
     const user = enrollGuard(app, request, reply);
     if (!user) return;
 
-    const { response } = request.body || {};
+    const { response, label } = request.body || {};
     const expectedChallenge = consumeChallenge(`enroll:${user.id}`);
     if (!expectedChallenge) {
       return reply.code(400).send({ error: 'no pending challenge, request options first' });
@@ -190,18 +212,17 @@ export default async function authRoutes(app) {
 
     const { credential } = verification.registrationInfo;
     db.prepare(
-      `INSERT INTO webauthn_credentials (user_id, credential_id, public_key, counter, transports)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO webauthn_credentials (user_id, credential_id, public_key, counter, transports, label)
+       VALUES (?, ?, ?, ?, ?, ?)`
     ).run(
       user.id,
       credential.id,
       Buffer.from(credential.publicKey),
       credential.counter,
-      JSON.stringify(response.response?.transports || [])
+      JSON.stringify(response.response?.transports || []),
+      label || 'Passkey'
     );
-    db.prepare(
-      `UPDATE users SET mfa_type = 'webauthn', mfa_enrolled_at = unixepoch() WHERE id = ?`
-    ).run(user.id);
+    db.prepare(`UPDATE users SET mfa_enrolled_at = unixepoch() WHERE id = ?`).run(user.id);
 
     return { enrolled: true, mfaType: 'webauthn' };
   });
@@ -216,20 +237,22 @@ export default async function authRoutes(app) {
       return reply.code(401).send({ error: 'invalid credentials' });
     }
 
-    // Registered but never finished MFA enrollment: let them resume it.
     if (!user.mfa_enrolled_at) {
       const enrollToken = app.jwt.sign(
         { sub: user.id, purpose: 'enroll' },
         { expiresIn: config.enrollTokenTtl }
       );
-      return reply.code(403).send({ error: 'MFA enrollment required', needsEnrollment: true, enrollToken });
+      return reply
+        .code(403)
+        .send({ error: 'MFA enrollment required', needsEnrollment: true, enrollToken });
     }
 
+    const availableMethods = getAvailableMfa(user.id);
     const mfaTicket = app.jwt.sign(
       { sub: user.id, purpose: 'mfa' },
       { expiresIn: config.mfaTicketTtl }
     );
-    return { mfaTicket, mfaType: user.mfa_type };
+    return { mfaTicket, availableMethods };
   });
 
   // ---------- Login (step 2: MFA) ----------
@@ -239,13 +262,23 @@ export default async function authRoutes(app) {
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
-    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
-    const result = user?.totp_secret
-      ? await verifyTotp({ secret: user.totp_secret, token: String(code || '') })
-      : { valid: false };
-    if (!result.valid) {
+    const credentials = db
+      .prepare(`SELECT * FROM totp_credentials WHERE user_id = ?`)
+      .all(payload.sub);
+
+    let valid = false;
+    for (const cred of credentials) {
+      const result = await verifyTotp({ secret: cred.secret, token: String(code || '') });
+      if (result.valid) {
+        valid = true;
+        break;
+      }
+    }
+    if (!valid) {
       return reply.code(401).send({ error: 'invalid TOTP code' });
     }
+
+    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
     return issueTokens(app, user, request.headers['user-agent']);
   });
 
@@ -326,7 +359,13 @@ export default async function authRoutes(app) {
     }
     const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(rotated.userId);
     const accessToken = app.jwt.sign(
-      { sub: user.id, username: user.username, role: user.role, department: user.department, sid: rotated.sid },
+      {
+        sub: user.id,
+        username: user.username,
+        role: user.role,
+        department: user.department,
+        sid: rotated.sid,
+      },
       { expiresIn: config.accessTokenTtl }
     );
     return { accessToken, refreshToken: rotated.refreshToken };
@@ -340,16 +379,20 @@ export default async function authRoutes(app) {
 
   app.get('/me', { preHandler: [app.authenticate] }, async (request) => {
     const user = db
-      .prepare(`SELECT id, username, role, department, mfa_type FROM users WHERE id = ?`)
+      .prepare(
+        `SELECT id, username, role, department, is_candidate, mfa_enrolled_at FROM users WHERE id = ?`
+      )
       .get(request.user.sub);
     return { user };
   });
 
-  // ---------- Recovery (security question — documented anti-pattern) ----------
+  // ---------- Recovery (security question) ----------
 
   app.post('/recover/question', async (request, reply) => {
     const { username } = request.body || {};
-    const user = db.prepare(`SELECT security_question FROM users WHERE username = ?`).get(username || '');
+    const user = db
+      .prepare(`SELECT security_question FROM users WHERE username = ?`)
+      .get(username || '');
     if (!user) return reply.code(404).send({ error: 'user not found' });
     return { question: user.security_question };
   });
@@ -381,7 +424,6 @@ export default async function authRoutes(app) {
       hashSecret(newPassword),
       payload.sub
     );
-    // Revoke every active session: after a password reset nobody stays logged in.
     const revoked = revokeAllUserSessions(payload.sub);
     return { ok: true, sessionsRevoked: revoked };
   });

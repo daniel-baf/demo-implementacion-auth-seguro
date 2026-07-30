@@ -13,13 +13,23 @@ export default function TopBar() {
         <Typography
           variant="h6"
           sx={{ flexGrow: 1, cursor: 'pointer' }}
-          onClick={() => navigate('/notas')}
+          onClick={() => navigate('/elecciones')}
         >
-          NOTAS SEGURAS
+          VOTO SEGURO
         </Typography>
         {user && (
           <>
-            <Chip label={`${user.username} · ${user.department}`} sx={{ backgroundColor: pastel.blue }} />
+            <Chip
+              label={`${user.username} \u00b7 ${user.department}`}
+              sx={{ backgroundColor: pastel.blue }}
+            />
+            <Button
+              size="small"
+              sx={{ backgroundColor: pastel.lime }}
+              onClick={() => navigate('/ajustes')}
+            >
+              Ajustes
+            </Button>
             {user.role === 'admin' && (
               <Button color="error" size="small" onClick={() => navigate('/admin')}>
                 Panel admin

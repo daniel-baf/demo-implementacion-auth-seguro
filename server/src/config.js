@@ -7,9 +7,10 @@ export const config = {
   mfaTicketTtl: '2m',
   enrollTokenTtl: '10m',
   resetTokenTtl: '5m',
-  // WebAuthn — RP_ID must be the frontend domain in production
-  rpName: process.env.RP_NAME || 'Notas Seguras Demo',
+  rpName: process.env.RP_NAME || 'Voto Seguro Demo',
   rpID: process.env.RP_ID || 'localhost',
   origin: (process.env.ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim()),
   dbPath: process.env.DB_PATH || new URL('../data/app.db', import.meta.url).pathname,
+  encryptionKey: process.env.ENCRYPTION_KEY || 'dev-only-32-byte-key-change!!',
+  voteSecret: process.env.VOTE_SECRET || 'dev-only-vote-hmac-secret',
 };

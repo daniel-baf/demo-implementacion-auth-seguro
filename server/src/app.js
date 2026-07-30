@@ -4,7 +4,8 @@ import jwt from '@fastify/jwt';
 import { config } from './config.js';
 import authPlugin from './plugins/auth.js';
 import authRoutes from './routes/auth.js';
-import notesRoutes from './routes/notes.js';
+import electionsRoutes from './routes/elections.js';
+import settingsRoutes from './routes/settings.js';
 import adminRoutes from './routes/admin.js';
 
 export async function buildApp() {
@@ -14,10 +15,11 @@ export async function buildApp() {
   await app.register(jwt, { secret: config.jwtSecret });
   await app.register(authPlugin);
 
-  app.get('/health', async () => ({ ok: true, service: 'notas-seguras' }));
+  app.get('/health', async () => ({ ok: true, service: 'voto-seguro' }));
 
   await app.register(authRoutes, { prefix: '/auth' });
-  await app.register(notesRoutes, { prefix: '/notes' });
+  await app.register(electionsRoutes, { prefix: '/elections' });
+  await app.register(settingsRoutes, { prefix: '/settings' });
   await app.register(adminRoutes, { prefix: '/admin' });
 
   return app;

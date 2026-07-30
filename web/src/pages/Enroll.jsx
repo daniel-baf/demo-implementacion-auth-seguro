@@ -62,7 +62,10 @@ export default function Enroll() {
     e.preventDefault();
     setError('');
     setBusy(true);
-    const { status, data } = await enrollFetch('/auth/mfa/totp/verify', enrollToken, { code });
+    const { status, data } = await enrollFetch('/auth/mfa/totp/verify', enrollToken, {
+      code,
+      secret: totp?.secret,
+    });
     setBusy(false);
     if (status !== 200) {
       setError(data?.error || 'Código inválido');

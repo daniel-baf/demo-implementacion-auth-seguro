@@ -4,14 +4,15 @@ import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import Enroll from './pages/Enroll.jsx';
 import Recover from './pages/Recover.jsx';
-import Notes from './pages/Notes.jsx';
+import Elections from './pages/Elections.jsx';
+import Settings from './pages/Settings.jsx';
 import Admin from './pages/Admin.jsx';
 
 function Protected({ children, adminOnly = false }) {
   const token = getAccessToken();
   const user = getUser();
   if (!token) return <Navigate to="/login" replace />;
-  if (adminOnly && user?.role !== 'admin') return <Navigate to="/notas" replace />;
+  if (adminOnly && user?.role !== 'admin') return <Navigate to="/elecciones" replace />;
   return children;
 }
 
@@ -23,10 +24,18 @@ export default function App() {
       <Route path="/enrolar" element={<Enroll />} />
       <Route path="/recuperar" element={<Recover />} />
       <Route
-        path="/notas"
+        path="/elecciones"
         element={
           <Protected>
-            <Notes />
+            <Elections />
+          </Protected>
+        }
+      />
+      <Route
+        path="/ajustes"
+        element={
+          <Protected>
+            <Settings />
           </Protected>
         }
       />
@@ -38,7 +47,7 @@ export default function App() {
           </Protected>
         }
       />
-      <Route path="*" element={<Navigate to="/notas" replace />} />
+      <Route path="*" element={<Navigate to="/elecciones" replace />} />
     </Routes>
   );
 }

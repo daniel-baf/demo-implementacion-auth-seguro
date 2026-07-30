@@ -2,11 +2,9 @@ import { generateSecret } from 'otplib';
 import fs from 'node:fs';
 import { db } from './db.js';
 import { hashSecret, normalizeSecurityAnswer } from './services/passwords.js';
+import { encryptField } from './services/encryption.js';
+import { generateBlindSalt } from './services/voting.js';
 
-// Demo personas for the classroom narrative:
-//   admin             -> can see everything + manage sessions (RBAC)
-//   alice / bob       -> both in "ventas" (department notes visible to each other)
-//   carol             -> "ingenieria" (isolated from ventas notes)
 const USERS = [
   {
     username: 'admin',
@@ -15,6 +13,10 @@ const USERS = [
     department: 'it',
     securityQuestion: 'Nombre de tu primera mascota',
     securityAnswer: 'odin',
+    phone: '502-5555-0001',
+    email: 'admin@votoseguro.gt',
+    dpi: '1234567890101',
+    isCandidate: false,
   },
   {
     username: 'alice',
@@ -23,6 +25,10 @@ const USERS = [
     department: 'ventas',
     securityQuestion: 'Ciudad donde naciste',
     securityAnswer: 'bogota',
+    phone: '502-5555-0002',
+    email: 'alice@votoseguro.gt',
+    dpi: '2345678901202',
+    isCandidate: true,
   },
   {
     username: 'bob',
@@ -31,6 +37,10 @@ const USERS = [
     department: 'ventas',
     securityQuestion: 'Comida favorita',
     securityAnswer: 'ramen',
+    phone: '502-5555-0003',
+    email: 'bob@votoseguro.gt',
+    dpi: '3456789012303',
+    isCandidate: true,
   },
   {
     username: 'carol',
@@ -39,35 +49,39 @@ const USERS = [
     department: 'ingenieria',
     securityQuestion: 'Nombre de tu abuela',
     securityAnswer: 'rosa',
+    phone: '502-5555-0004',
+    email: 'carol@votoseguro.gt',
+    dpi: '4567890123404',
+    isCandidate: true,
   },
 ];
 
-const NOTES = [
-  { owner: 'alice', title: 'Pendientes personales', content: 'Llamar al banco, renovar pasaporte.', visibility: 'private' },
-  { owner: 'alice', title: 'Objetivos Q3 - Ventas', content: 'Cerrar 15 clientes enterprise antes de septiembre.', visibility: 'department' },
-  { owner: 'bob', title: 'Pipeline clientes', content: 'Acme Corp en negociacion, Globex pidio demo.', visibility: 'department' },
-  { owner: 'bob', title: 'Notas del gimnasio', content: 'Rutina nueva: lunes pecho, miercoles espalda.', visibility: 'private' },
-  { owner: 'carol', title: 'Runbook despliegues', content: '1) tag release 2) migraciones 3) rolling restart.', visibility: 'department' },
-  { owner: 'carol', title: 'Ideas refactor', content: 'Extraer el middleware de auth a un modulo aparte.', visibility: 'private' },
+const ELECTIONS = [
+  { department: 'ventas', title: 'Representante de Ventas 2026', description: 'Elige al representante del departamento para el consejo.' },
+  { department: 'ingenieria', title: 'Lider Tecnico 2026', description: 'Votacion para lider tecnico del equipo.' },
 ];
 
 console.log('Seeding demo data (wiping existing rows)...');
 
 db.exec(`
   DELETE FROM challenges;
+  DELETE FROM votes;
+  DELETE FROM election_blind_salts;
+  DELETE FROM elections;
   DELETE FROM sessions;
-  DELETE FROM notes;
+  DELETE FROM totp_credentials;
   DELETE FROM webauthn_credentials;
   DELETE FROM users;
-  DELETE FROM sqlite_sequence WHERE name IN ('users','notes','webauthn_credentials');
+  DELETE FROM sqlite_sequence WHERE name IN ('users','elections','votes','totp_credentials','webauthn_credentials');
 `);
 
 const seedOutput = {};
 const insertUser = db.prepare(
   `INSERT INTO users (username, password_hash, role, department,
                       security_question, security_answer_hash,
-                      mfa_type, totp_secret, mfa_enrolled_at)
-   VALUES (?, ?, ?, ?, ?, ?, 'totp', ?, unixepoch())`
+                      phone_encrypted, email_encrypted, dpi_encrypted,
+                      is_candidate, mfa_enrolled_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
 );
 
 for (const u of USERS) {
@@ -79,31 +93,45 @@ for (const u of USERS) {
     u.department,
     u.securityQuestion,
     hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
-    totpSecret
+    encryptField(u.phone),
+    encryptField(u.email),
+    encryptField(u.dpi),
+    u.isCandidate ? 1 : 0
   );
-  // NOTE: secrets are exported ONLY so the smoke test / demo can generate
-  // TOTP codes without a physical phone. Never do this in production.
+
+  const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
+  db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
+    user.id,
+    totpSecret,
+    'Authenticator App'
+  );
+
   seedOutput[u.username] = {
     password: u.password,
     department: u.department,
     role: u.role,
+    isCandidate: u.isCandidate,
     totpSecret,
     securityQuestion: u.securityQuestion,
     securityAnswer: u.securityAnswer,
   };
 }
 
-const insertNote = db.prepare(
-  `INSERT INTO notes (owner_id, title, content, visibility)
-   SELECT id, ?, ?, ? FROM users WHERE username = ?`
-);
-for (const n of NOTES) {
-  insertNote.run(n.title, n.content, n.visibility, n.owner);
+for (const e of ELECTIONS) {
+  const salt = generateBlindSalt();
+  const info = db
+    .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
+    .run(e.department, e.title, e.description);
+  db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
+    info.lastInsertRowid,
+    salt
+  );
 }
 
 const outPath = new URL('../data/.seed-output.json', import.meta.url).pathname;
 fs.writeFileSync(outPath, JSON.stringify(seedOutput, null, 2));
 
 console.log('Seeded users: admin (it), alice/bob (ventas), carol (ingenieria)');
-console.log('Seeded notes:', NOTES.length);
+console.log('Candidates: alice, bob, carol');
+console.log('Seeded elections:', ELECTIONS.length);
 console.log('Credentials + TOTP secrets written to server/data/.seed-output.json');
