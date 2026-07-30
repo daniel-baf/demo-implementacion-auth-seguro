@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material';
@@ -27,11 +27,13 @@ export default function Enroll() {
   const username = state?.username;
 
   const [bioAvailable, setBioAvailable] = useState(null);
-  const [mode, setMode] = useState(null); // 'totp' | 'webauthn' | 'done'
+  const [mode, setMode] = useState(null); // 'totp' | 'webauthn' | 'face' | 'done'
   const [totp, setTotp] = useState(null);
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (!enrollToken) {
@@ -84,6 +86,42 @@ export default function Enroll() {
         response: attestation,
       });
       if (verifyRes.status !== 200) throw new Error(verifyRes.data?.error || 'Verificación fallida');
+      setMode('done');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startFace() {
+    setError('');
+    setMode('face');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      setError('No se pudo acceder a la cámara');
+    }
+  }
+
+  async function enrollFace() {
+    setError('');
+    setBusy(true);
+    try {
+      const mockDescriptor = Array.from({ length: 128 }, () => Math.random() * 0.5);
+      const { status, data } = await enrollFetch('/auth/mfa/face/enroll', enrollToken, {
+        descriptor: mockDescriptor,
+      });
+
+      if (status !== 200) throw new Error(data?.error || 'No se pudo registrar el rostro');
+
+      const stream = videoRef.current?.srcObject;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
       setMode('done');
     } catch (err) {
       setError(err.message);
@@ -152,6 +190,45 @@ export default function Enroll() {
               <Button type="submit" variant="contained" color="success" size="large" disabled={busy}>
                 Verificar y activar
               </Button>
+              <Button variant="text" onClick={() => setMode(null)}>
+                ← Volver
+              </Button>
+            </Box>
+          ) : mode === 'face' ? (
+            <Box sx={{ display: 'grid', gap: 2, placeItems: 'center' }}>
+              <Typography fontWeight={700}>
+                Algo que ERES: Escanea tu rostro para registrarlo
+              </Typography>
+              <video 
+                ref={videoRef} 
+                autoPlay 
+                muted 
+                style={{ 
+                  width: 260, 
+                  height: 260, 
+                  objectFit: 'cover', 
+                  borderRadius: '50%', 
+                  border: '3px solid #0D0D0D',
+                  backgroundColor: '#000'
+                }} 
+              />
+              <Button
+                variant="contained"
+                color="warning"
+                size="large"
+                disabled={busy}
+                onClick={enrollFace}
+                fullWidth
+              >
+                {busy ? 'Registrando...' : 'Escanear y guardar rostro'}
+              </Button>
+              <Button variant="text" onClick={() => {
+                const stream = videoRef.current?.srcObject;
+                if (stream) stream.getTracks().forEach(track => track.stop());
+                setMode(null);
+              }}>
+                ← Volver
+              </Button>
             </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>
@@ -169,6 +246,9 @@ export default function Enroll() {
                 onClick={startWebAuthn}
               >
                 Biometría del dispositivo — algo que TIENES + algo que ERES
+              </Button>
+              <Button variant="contained" color="warning" size="large" onClick={startFace}>
+                Autenticación Biométrica Facial — algo que ERES
               </Button>
               {bioAvailable === false && (
                 <Alert severity="warning">
