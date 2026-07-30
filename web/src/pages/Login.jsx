@@ -1,6 +1,7 @@
 import { useState, useRef } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { startAuthentication } from '@simplewebauthn/browser';
+import * as faceapi from '@vladmandic/face-api';
 import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography } from '@mui/material';
 import { apiFetch, saveTokens, fetchMe } from '../api.js';
 import { pastel } from '../theme.js';
@@ -54,12 +55,16 @@ export default function Login() {
 
   async function startFaceCamera() {
     try {
+      await faceapi.nets.tinyFaceDetector.loadFromUri('/models');
+      await faceapi.nets.faceLandmark68Net.loadFromUri('/models');
+      await faceapi.nets.faceRecognitionNet.loadFromUri('/models');
+
       const stream = await navigator.mediaDevices.getUserMedia({ video: true });
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
     } catch {
-      setError('No se pudo acceder a la cámara');
+      setError('Error al cargar la cámara o los modelos de IA');
     }
   }
 
@@ -67,10 +72,21 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      const mockDescriptor = Array.from({ length: 128 }, () => Math.random() * 0.5);
+      if (!videoRef.current) throw new Error('La cámara no está lista');
+
+      const detection = await faceapi.detectSingleFace(videoRef.current, new faceapi.TinyFaceDetectorOptions())
+        .withFaceLandmarks()
+        .withFaceDescriptor();
+
+      if (!detection) {
+        throw new Error('No se detectó ningún rostro. Asegúrate de estar bien iluminado y mirar a la cámara.');
+      }
+
+      const realDescriptor = Array.from(detection.descriptor);
+
       const { status, data } = await apiFetch('/auth/login/face-verify', {
         method: 'POST',
-        body: { ticket: mfaTicket, descriptor: mockDescriptor },
+        body: { ticket: mfaTicket, descriptor: realDescriptor },
         auth: false,
       });
 

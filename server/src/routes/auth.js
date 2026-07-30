@@ -206,7 +206,7 @@ export default async function authRoutes(app) {
     return { enrolled: true, mfaType: 'webauthn' };
   });
 
-  // ---------- MFA enrollment: Reconocimiento Facial (IA) ----------
+  // ---------- MFA enrollment: Reconocimiento Facial ----------
 
   app.post('/mfa/face/enroll', async (request, reply) => {
     const user = enrollGuard(app, request, reply);
@@ -360,7 +360,7 @@ export default async function authRoutes(app) {
     }
     distance = Math.sqrt(distance);
 
-    const threshold = 10.0
+    const threshold = 4.0
     if (distance > threshold) {
       return reply.code(401).send({ error: `Rostro no reconocido (Diferencia: ${distance.toFixed(2)})` });
     }
