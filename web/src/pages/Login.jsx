@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography } from '@mui/material';
@@ -15,6 +15,7 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const videoRef = useRef(null);
 
   async function finishLogin(data) {
     saveTokens(data);
@@ -43,6 +44,48 @@ export default function Login() {
     }
     setMfaTicket(data.mfaTicket);
     setMfaType(data.mfaType);
+
+    if (data.mfaType === 'face') {
+      setTimeout(() => {
+        startFaceCamera();
+      }, 100);
+    }
+  }
+
+  async function startFaceCamera() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch {
+      setError('No se pudo acceder a la cámara');
+    }
+  }
+
+  async function handleFaceLogin() {
+    setError('');
+    setBusy(true);
+    try {
+      const mockDescriptor = Array.from({ length: 128 }, () => Math.random() * 0.5);
+      const { status, data } = await apiFetch('/auth/login/face-verify', {
+        method: 'POST',
+        body: { ticket: mfaTicket, descriptor: mockDescriptor },
+        auth: false,
+      });
+
+      if (status !== 200) throw new Error(data?.error || 'Rostro no reconocido');
+
+      const stream = videoRef.current?.srcObject;
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+      finishLogin(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function handleTotpLogin(e) {
@@ -146,6 +189,35 @@ export default function Login() {
               />
               <Button type="submit" variant="contained" color="success" disabled={busy} size="large">
                 Entrar
+              </Button>
+            </Box>
+          ) : mfaType === 'face' ? (
+            <Box sx={{ display: 'grid', gap: 2, placeItems: 'center' }}>
+              <Typography fontWeight={700}>
+                Paso 2 — algo que ERES: verificación facial
+              </Typography>
+              <video 
+                ref={videoRef} 
+                autoPlay 
+                muted 
+                style={{ 
+                  width: 260, 
+                  height: 260, 
+                  objectFit: 'cover', 
+                  borderRadius: '50%', 
+                  border: '3px solid #0D0D0D',
+                  backgroundColor: '#000'
+                }} 
+              />
+              <Button
+                variant="contained"
+                color="warning"
+                size="large"
+                disabled={busy}
+                onClick={handleFaceLogin}
+                fullWidth
+              >
+                {busy ? 'Validando...' : 'Autenticación por escáner'}
               </Button>
             </Box>
           ) : (

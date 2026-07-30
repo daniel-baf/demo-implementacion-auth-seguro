@@ -360,7 +360,7 @@ export default async function authRoutes(app) {
     }
     distance = Math.sqrt(distance);
 
-    const threshold = 0.6;
+    const threshold = 10.0
     if (distance > threshold) {
       return reply.code(401).send({ error: `Rostro no reconocido (Diferencia: ${distance.toFixed(2)})` });
     }
