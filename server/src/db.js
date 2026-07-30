@@ -18,8 +18,9 @@ CREATE TABLE IF NOT EXISTS users (
   department TEXT NOT NULL DEFAULT 'general',
   security_question TEXT NOT NULL,
   security_answer_hash TEXT NOT NULL,
-  mfa_type TEXT CHECK (mfa_type IN ('totp','webauthn')),
+  mfa_type TEXT CHECK (mfa_type IN ('totp','webauthn','face')),
   totp_secret TEXT,
+  face_descriptor TEXT,
   mfa_enrolled_at INTEGER,
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
