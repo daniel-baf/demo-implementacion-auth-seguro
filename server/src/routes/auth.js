@@ -206,6 +206,24 @@ export default async function authRoutes(app) {
     return { enrolled: true, mfaType: 'webauthn' };
   });
 
+  // ---------- MFA enrollment: Reconocimiento Facial (IA) ----------
+
+  app.post('/mfa/face/enroll', async (request, reply) => {
+    const user = enrollGuard(app, request, reply);
+    if (!user) return;
+
+    const { descriptor } = request.body || {};
+    if (!descriptor || !Array.isArray(descriptor) || descriptor.length !== 128) {
+      return reply.code(400).send({ error: 'Vector facial inválido. Asegúrate de escanear correctamente.' });
+    }
+
+    db.prepare(
+      `UPDATE users SET face_descriptor = ?, mfa_type = 'face', mfa_enrolled_at = unixepoch() WHERE id = ?`
+    ).run(JSON.stringify(descriptor), user.id);
+
+    return { enrolled: true, mfaType: 'face' };
+  });
+
   // ---------- Login (step 1: password) ----------
 
   app.post('/login', async (request, reply) => {
@@ -313,6 +331,40 @@ export default async function authRoutes(app) {
     );
 
     const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
+    return issueTokens(app, user, request.headers['user-agent']);
+  });
+
+  // ---------- Login (step 2: Reconocimiento Facial) ----------
+
+  app.post('/login/face-verify', async (request, reply) => {
+    const { ticket, descriptor } = request.body || {};
+    
+    const payload = verifyPurposeToken(app, ticket, 'mfa');
+    if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
+
+    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
+    if (!user || !user.face_descriptor) {
+      return reply.code(401).send({ error: 'El usuario no tiene un rostro registrado' });
+    }
+
+    if (!descriptor || !Array.isArray(descriptor) || descriptor.length !== 128) {
+      return reply.code(400).send({ error: 'El rostro enviado no es válido' });
+    }
+
+    const savedDescriptor = JSON.parse(user.face_descriptor);
+    const liveDescriptor = descriptor;
+    
+    let distance = 0;
+    for (let i = 0; i < 128; i++) {
+      distance += Math.pow(savedDescriptor[i] - liveDescriptor[i], 2);
+    }
+    distance = Math.sqrt(distance);
+
+    const threshold = 0.6;
+    if (distance > threshold) {
+      return reply.code(401).send({ error: `Rostro no reconocido (Diferencia: ${distance.toFixed(2)})` });
+    }
+
     return issueTokens(app, user, request.headers['user-agent']);
   });
 
