@@ -18,6 +18,9 @@ export const enrollWebAuthnOptions = (enrollToken) =>
 export const enrollWebAuthnVerify = (enrollToken, response) =>
   purposeTokenFetch('/auth/enroll/webauthn/verify', enrollToken, { response });
 
+export const enrollFace = (enrollToken, descriptor) =>
+  purposeTokenFetch('/auth/enroll/face', enrollToken, { descriptor });
+
 export const listMethods = () => apiFetch('/auth/mfa');
 
 export const manageTotpStart = () => apiFetch('/auth/mfa/totp/start', { method: 'POST' });
@@ -30,5 +33,8 @@ export const manageWebAuthnOptions = () =>
 
 export const manageWebAuthnVerify = (response, label) =>
   apiFetch('/auth/mfa/webauthn/verify', { method: 'POST', body: { response, label } });
+
+export const manageFace = (descriptor, label) =>
+  apiFetch('/auth/mfa/face', { method: 'POST', body: { descriptor, label } });
 
 export const deleteMethod = (type, id) => apiFetch(`/auth/mfa/${type}/${id}`, { method: 'DELETE' });

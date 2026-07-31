@@ -3,11 +3,13 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
+import FaceScanner from '../components/FaceScanner.jsx';
 import {
   enrollTotpStart,
   enrollTotpVerify,
   enrollWebAuthnOptions,
   enrollWebAuthnVerify,
+  enrollFace,
 } from '../services/mfa-api.js';
 
 export default function Enroll() {
@@ -60,6 +62,26 @@ export default function Enroll() {
     finally { setBusy(false); }
   }
 
+  function startFace() {
+    setError('');
+    setMode('face');
+  }
+
+  /** Receives the real descriptor FaceScanner extracted from the camera. */
+  async function enrollFaceDescriptor(descriptor) {
+    setError('');
+    setBusy(true);
+    try {
+      const { status, data } = await enrollFace(enrollToken, descriptor);
+      if (status !== 200) throw new Error(data?.error || 'No se pudo registrar el rostro');
+      setMode('done');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!enrollToken) return null;
 
   return (
@@ -92,6 +114,19 @@ export default function Enroll() {
                 Verificar y activar
               </Button>
             </Box>
+          ) : mode === 'face' ? (
+            <Box sx={{ display: 'grid', gap: 2, placeItems: 'center' }}>
+              <Typography fontWeight={700}>Algo que ERES: escanea tu rostro</Typography>
+              <FaceScanner
+                busy={busy}
+                actionLabel="Escanear y guardar rostro"
+                busyLabel="Registrando..."
+                cancelLabel="Volver"
+                onCapture={enrollFaceDescriptor}
+                onError={setError}
+                onCancel={() => setMode(null)}
+              />
+            </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
@@ -102,6 +137,9 @@ export default function Enroll() {
               </Button>
               <Button variant="contained" color="secondary" size="large" disabled={busy || bioAvailable === false} onClick={startWebAuthn}>
                 Biometria del dispositivo
+              </Button>
+              <Button variant="contained" color="warning" size="large" onClick={startFace}>
+                Reconocimiento facial
               </Button>
               {bioAvailable === false && (
                 <Alert severity="warning">Este dispositivo no tiene autenticador biometrico.</Alert>

@@ -9,6 +9,13 @@ import { verifySecret } from '../../shared/services/passwords.js';
 import { verifyPurposeToken, signPurposeToken, issueTokens } from '../services/jwt.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { getAvailableMfa } from '../services/mfa.js';
+import { isValidDescriptor, bestDistance } from '../services/face.js';
+import { rateLimit } from '../../shared/helpers/rate-limit.js';
+
+// A face is a shared secret the user cannot rotate, so brute-forcing the
+// descriptor space has to be expensive. Five tries a minute, per user.
+const FACE_ATTEMPTS_PER_WINDOW = 5;
+const FACE_WINDOW_MS = 60_000;
 
 export default async function loginRoutes(app) {
   app.post('/login', async (request, reply) => {
@@ -118,6 +125,50 @@ export default async function loginRoutes(app) {
       verification.authenticationInfo.newCounter,
       stored.id
     );
+
+    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
+    return issueTokens(app, user, request.headers['user-agent']);
+  });
+
+  app.post('/login/face-verify', async (request, reply) => {
+    const { ticket, descriptor } = request.body || {};
+    const payload = verifyPurposeToken(app, ticket, 'mfa');
+    if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
+
+    const limit = rateLimit({
+      key: `face-verify:${payload.sub}`,
+      max: FACE_ATTEMPTS_PER_WINDOW,
+      windowMs: FACE_WINDOW_MS,
+    });
+    if (!limit.allowed) {
+      return reply
+        .code(429)
+        .header('retry-after', String(limit.retryAfterSec))
+        .send({ error: 'Demasiados intentos. Espera un momento y vuelve a probar.' });
+    }
+
+    if (!isValidDescriptor(descriptor)) {
+      return reply.code(400).send({ error: 'El rostro enviado no es valido' });
+    }
+
+    const credentials = db
+      .prepare(`SELECT descriptor FROM face_credentials WHERE user_id = ?`)
+      .all(payload.sub);
+    if (credentials.length === 0) {
+      return reply.code(401).send({ error: 'El usuario no tiene un rostro registrado' });
+    }
+
+    const best = bestDistance(
+      descriptor,
+      credentials.map((cred) => cred.descriptor)
+    );
+
+    // Negated on purpose: `best > threshold` lets Infinity/NaN through, this
+    // form denies anything that is not provably close enough. The distance
+    // itself is never returned — it is an oracle for refining an attack.
+    if (!(best <= config.faceMatchThreshold)) {
+      return reply.code(401).send({ error: 'Rostro no reconocido' });
+    }
 
     const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
     return issueTokens(app, user, request.headers['user-agent']);

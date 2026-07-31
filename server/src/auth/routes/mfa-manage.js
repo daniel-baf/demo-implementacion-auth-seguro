@@ -5,6 +5,7 @@ import { db } from '../../shared/db.js';
 import { config } from '../../shared/config.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { getAvailableMfa, countMfaMethods } from '../services/mfa.js';
+import { isValidDescriptor, serializeDescriptor } from '../services/face.js';
 
 /** Mounted at /auth/mfa — managing methods of an already logged-in user. */
 export default async function mfaManageRoutes(app) {
@@ -113,6 +114,40 @@ export default async function mfaManageRoutes(app) {
     }
     const result = db
       .prepare(`DELETE FROM webauthn_credentials WHERE id = ? AND user_id = ?`)
+      .run(Number(request.params.id), request.user.sub);
+    if (result.changes === 0) {
+      return reply.code(404).send({ error: 'method not found' });
+    }
+    return { deleted: true };
+  });
+
+  /**
+   * The counterpart to DELETE /face/:id, which existed on its own: an account
+   * created before the face factor could delete a face but never add one, and
+   * /auth/enroll/face is unreachable once mfa_enrolled_at is set. This is the
+   * only way an existing user gets face login.
+   */
+  app.post('/face', async (request, reply) => {
+    const { descriptor, label } = request.body || {};
+    if (!isValidDescriptor(descriptor)) {
+      return reply
+        .code(400)
+        .send({ error: 'Vector facial invalido. Asegurate de escanear correctamente.' });
+    }
+
+    const info = db
+      .prepare(`INSERT INTO face_credentials (user_id, descriptor, label) VALUES (?, ?, ?)`)
+      .run(request.user.sub, serializeDescriptor(descriptor), label || 'Rostro');
+
+    return { ok: true, id: info.lastInsertRowid };
+  });
+
+  app.delete('/face/:id', async (request, reply) => {
+    if (countMfaMethods(request.user.sub) <= 1) {
+      return reply.code(409).send({ error: 'cannot remove the last MFA method' });
+    }
+    const result = db
+      .prepare(`DELETE FROM face_credentials WHERE id = ? AND user_id = ?`)
       .run(Number(request.params.id), request.user.sub);
     if (result.changes === 0) {
       return reply.code(404).send({ error: 'method not found' });

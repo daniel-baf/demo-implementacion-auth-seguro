@@ -7,10 +7,12 @@ import {
   loginWithTotp,
   loginWebAuthnOptions,
   loginWebAuthnVerify,
+  loginFaceVerify,
   fetchMe,
 } from '../services/auth-api.js';
 import { saveTokens } from '../../shared/api/session.js';
 import { pastel } from '../../shared/theme.js';
+import FaceScanner from '../components/FaceScanner.jsx';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -81,8 +83,24 @@ export default function Login() {
     }
   }
 
+  /** Receives the real descriptor FaceScanner extracted from the camera. */
+  async function handleFaceLogin(descriptor) {
+    setError('');
+    setBusy(true);
+    try {
+      const { status, data } = await loginFaceVerify(mfaTicket, descriptor);
+      if (status !== 200) throw new Error(data?.error || 'Rostro no reconocido');
+      finishLogin(data);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const totpMethods = availableMethods.filter((m) => m.type === 'totp');
   const webauthnMethods = availableMethods.filter((m) => m.type === 'webauthn');
+  const faceMethods = availableMethods.filter((m) => m.type === 'face');
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
@@ -141,6 +159,17 @@ export default function Login() {
                   {m.label} (Biometria)
                 </Button>
               ))}
+              {faceMethods.map((m) => (
+                <Button
+                  key={`face-${m.id}`}
+                  variant="contained"
+                  color="warning"
+                  size="large"
+                  onClick={() => setSelectedMethod({ ...m, handler: 'face' })}
+                >
+                  {m.label} (Facial)
+                </Button>
+              ))}
               <Button variant="text" onClick={() => { setMfaTicket(null); setAvailableMethods([]); setSelectedMethod(null); }}>
                 Volver
               </Button>
@@ -165,6 +194,22 @@ export default function Login() {
               <Button variant="text" onClick={() => setSelectedMethod(null)}>
                 Elegir otro metodo
               </Button>
+            </Box>
+          ) : selectedMethod.handler === 'face' ? (
+            <Box sx={{ display: 'grid', gap: 2, placeItems: 'center' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Chip label={selectedMethod.label} sx={{ backgroundColor: pastel.peach }} />
+                <Typography fontWeight={700}>Verificacion facial</Typography>
+              </Box>
+              <FaceScanner
+                busy={busy}
+                actionLabel="Escanear rostro"
+                busyLabel="Validando..."
+                cancelLabel="Elegir otro metodo"
+                onCapture={handleFaceLogin}
+                onError={setError}
+                onCancel={() => setSelectedMethod(null)}
+              />
             </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>

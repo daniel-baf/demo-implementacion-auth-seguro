@@ -13,6 +13,9 @@ jobs:
       JWT_SECRET: ci-test-secret-not-real
       RP_ID: localhost
       ORIGIN: http://localhost:5173
+      # Face descriptors are encrypted at rest, so pin the key to keep the run
+      # reproducible instead of relying on the dev fallback in shared/config.js.
+      ENCRYPTION_KEY: ci-test-32-byte-key-not-real!!
 
     steps:
       - uses: actions/checkout@v4
@@ -27,19 +30,28 @@ jobs:
         working-directory: server
         run: npm ci
 
-      - name: Unit tests (password policy, scrypt, sessions, challenges)
+      - name: Unit tests (password policy, scrypt, sessions, challenges, face, rate limit)
         working-directory: server
         run: npm test
 
       - name: Seed demo data and start the API
         working-directory: server
+        # Go through the npm scripts rather than hardcoding entrypoints: the
+        # module reorg moved src/seed.js to src/scripts/seed.js and this step
+        # silently rotted until CI caught it.
         run: |
-          node src/seed.js
-          node src/index.js &
+          npm run seed
+          npm start > /tmp/api.log 2>&1 &
           for i in $(seq 1 30); do
-            curl -sf http://localhost:3000/health && exit 0 || sleep 1
+            if curl -sf http://localhost:3000/health > /dev/null; then
+              echo "API healthy after ${i}s"
+              exit 0
+            fi
+            sleep 1
           done
-          echo "API did not become healthy in time" && exit 1
+          echo "API did not become healthy in time. Server log:"
+          cat /tmp/api.log
+          exit 1
 
-      - name: Smoke test (full e2e narrative: MFA, ABAC, RBAC, revocation)
+      - name: "Smoke test (full e2e narrative: MFA, ABAC, RBAC, revocation)"
         run: node scripts/smoke-test.mjs

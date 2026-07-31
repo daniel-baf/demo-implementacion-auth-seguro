@@ -129,19 +129,19 @@ const reg = await api('POST', '/auth/register', {
 check('registration returns enrollToken', reg.status === 201 && Boolean(reg.data?.enrollToken));
 const enrollToken = reg.data.enrollToken;
 
-const enroll = await api('POST', '/auth/mfa/totp/enroll', { token: enrollToken });
+const enroll = await api('POST', '/auth/enroll/totp/start', { token: enrollToken });
 check(
   'TOTP enroll returns secret + QR',
   enroll.status === 200 && Boolean(enroll.data?.secret) && Boolean(enroll.data?.qrDataUrl)
 );
 
-const wrongVerify = await api('POST', '/auth/mfa/totp/verify', {
+const wrongVerify = await api('POST', '/auth/enroll/totp/verify', {
   token: enrollToken,
   body: { code: '000000', secret: enroll.data.secret },
 });
 check('wrong TOTP code rejected at enrollment', wrongVerify.status === 401);
 
-const okVerify = await api('POST', '/auth/mfa/totp/verify', {
+const okVerify = await api('POST', '/auth/enroll/totp/verify', {
   token: enrollToken,
   body: { code: await freshTotp(enroll.data.secret), secret: enroll.data.secret },
 });

@@ -13,6 +13,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/material": "^9.2.0",
     "@simplewebauthn/browser": "^13.3.0",
+    "@vladmandic/face-api": "^1.7.15",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.2"

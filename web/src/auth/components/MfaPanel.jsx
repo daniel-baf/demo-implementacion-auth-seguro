@@ -13,6 +13,8 @@ export default function MfaPanel({ onSuccess, onError }) {
   const [totpEnroll, setTotpEnroll] = useState(null);
   const [totpCode, setTotpCode] = useState('');
   const [totpLabel, setTotpLabel] = useState('');
+  const [faceMode, setFaceMode] = useState(false);
+  const [faceBusy, setFaceBusy] = useState(false);
   const [deleteDialog, setDeleteDialog] = useState(null);
 
   const loadMethods = useCallback(async () => {
@@ -59,6 +61,22 @@ export default function MfaPanel({ onSuccess, onError }) {
     }
   }
 
+  /** Receives the real descriptor FaceScanner extracted from the camera. */
+  async function addFace(descriptor) {
+    setFaceBusy(true);
+    try {
+      const { status, data } = await mfaApi.manageFace(descriptor, 'Rostro');
+      if (status !== 200) throw new Error(data?.error || 'No se pudo registrar el rostro');
+      onSuccess('Rostro agregado');
+      setFaceMode(false);
+      loadMethods();
+    } catch (err) {
+      onError(err.message);
+    } finally {
+      setFaceBusy(false);
+    }
+  }
+
   async function confirmDelete() {
     if (!deleteDialog) return;
     const { type, id } = deleteDialog;
@@ -75,10 +93,16 @@ export default function MfaPanel({ onSuccess, onError }) {
       totpEnroll={totpEnroll}
       totpCode={totpCode}
       totpLabel={totpLabel}
+      faceMode={faceMode}
+      faceBusy={faceBusy}
       deleteDialog={deleteDialog}
       onStartTotp={startTotp}
       onVerifyTotp={verifyTotp}
       onStartWebAuthn={startWebAuthn}
+      onStartFace={() => setFaceMode(true)}
+      onCaptureFace={addFace}
+      onCancelFace={() => setFaceMode(false)}
+      onFaceError={onError}
       onDelete={setDeleteDialog}
       onCancelDelete={() => setDeleteDialog(null)}
       onConfirmDelete={confirmDelete}
