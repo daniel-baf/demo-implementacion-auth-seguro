@@ -10,7 +10,11 @@ export function getAvailableMfa(userId) {
     .prepare(`SELECT id, label, created_at FROM webauthn_credentials WHERE user_id = ?`)
     .all(userId)
     .map((row) => toMfaMethod(row, 'webauthn'));
-  return [...totps, ...passkeys];
+  const faces = db
+    .prepare(`SELECT id, label, created_at FROM face_credentials WHERE user_id = ?`)
+    .all(userId)
+    .map((row) => toMfaMethod(row, 'face'));
+  return [...totps, ...passkeys, ...faces];
 }
 
 /** Used to refuse deleting the last factor, which would lock the user out. */
@@ -21,7 +25,10 @@ export function countMfaMethods(userId) {
   const webauthn = db
     .prepare(`SELECT COUNT(*) as c FROM webauthn_credentials WHERE user_id = ?`)
     .get(userId).c;
-  return totp + webauthn;
+  const face = db
+    .prepare(`SELECT COUNT(*) as c FROM face_credentials WHERE user_id = ?`)
+    .get(userId).c;
+  return totp + webauthn + face;
 }
 
 export function markEnrolled(userId) {
