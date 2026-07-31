@@ -2,8 +2,15 @@ import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography, Chip } from '@mui/material';
-import { apiFetch, saveTokens, fetchMe } from '../api.js';
-import { pastel } from '../theme.js';
+import {
+  login,
+  loginWithTotp,
+  loginWebAuthnOptions,
+  loginWebAuthnVerify,
+  fetchMe,
+} from '../services/auth-api.js';
+import { saveTokens } from '../../shared/api/session.js';
+import { pastel } from '../../shared/theme.js';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -27,11 +34,7 @@ export default function Login() {
     e.preventDefault();
     setError('');
     setBusy(true);
-    const { status, data } = await apiFetch('/auth/login', {
-      method: 'POST',
-      body: { username, password },
-      auth: false,
-    });
+    const { status, data } = await login(username, password);
     setBusy(false);
 
     if (status === 403 && data?.needsEnrollment) {
@@ -50,11 +53,7 @@ export default function Login() {
     e.preventDefault();
     setError('');
     setBusy(true);
-    const { status, data } = await apiFetch('/auth/login/totp', {
-      method: 'POST',
-      body: { ticket: mfaTicket, code },
-      auth: false,
-    });
+    const { status, data } = await loginWithTotp(mfaTicket, code);
     setBusy(false);
     if (status !== 200) {
       setError(data?.error || 'Codigo invalido');
@@ -67,20 +66,12 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      const optRes = await apiFetch('/auth/login/webauthn-options', {
-        method: 'POST',
-        body: { ticket: mfaTicket },
-        auth: false,
-      });
+      const optRes = await loginWebAuthnOptions(mfaTicket);
       if (optRes.status !== 200) throw new Error(optRes.data?.error || 'No se pudo iniciar WebAuthn');
 
       const assertion = await startAuthentication({ optionsJSON: optRes.data });
 
-      const verifyRes = await apiFetch('/auth/login/webauthn-verify', {
-        method: 'POST',
-        body: { ticket: mfaTicket, response: assertion },
-        auth: false,
-      });
+      const verifyRes = await loginWebAuthnVerify(mfaTicket, assertion);
       if (verifyRes.status !== 200) throw new Error(verifyRes.data?.error || 'Verificacion fallida');
       finishLogin(verifyRes.data);
     } catch (err) {
@@ -117,20 +108,8 @@ export default function Login() {
 
           {!mfaTicket ? (
             <Box component="form" onSubmit={handlePasswordLogin} sx={{ display: 'grid', gap: 2 }}>
-              <TextField
-                label="Usuario"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                required
-                autoFocus
-              />
-              <TextField
-                label="Contrasena"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
+              <TextField label="Usuario" value={username} onChange={(e) => setUsername(e.target.value)} required autoFocus />
+              <TextField label="Contrasena" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
               <Button type="submit" variant="contained" color="success" disabled={busy} size="large">
                 Continuar
               </Button>
@@ -162,14 +141,7 @@ export default function Login() {
                   {m.label} (Biometria)
                 </Button>
               ))}
-              <Button
-                variant="text"
-                onClick={() => {
-                  setMfaTicket(null);
-                  setAvailableMethods([]);
-                  setSelectedMethod(null);
-                }}
-              >
+              <Button variant="text" onClick={() => { setMfaTicket(null); setAvailableMethods([]); setSelectedMethod(null); }}>
                 Volver
               </Button>
             </Box>
@@ -200,13 +172,7 @@ export default function Login() {
                 <Chip label={selectedMethod.label} sx={{ backgroundColor: pastel.pink }} />
                 <Typography fontWeight={700}>Verifica tu identidad</Typography>
               </Box>
-              <Button
-                variant="contained"
-                color="secondary"
-                size="large"
-                disabled={busy}
-                onClick={handleWebAuthnLogin}
-              >
+              <Button variant="contained" color="secondary" size="large" disabled={busy} onClick={handleWebAuthnLogin}>
                 Usar biometria del dispositivo
               </Button>
               <Button variant="text" onClick={() => setSelectedMethod(null)}>

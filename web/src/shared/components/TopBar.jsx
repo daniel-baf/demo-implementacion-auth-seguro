@@ -1,6 +1,6 @@
 import { AppBar, Box, Button, Chip, Toolbar, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { getUser, logout } from '../api.js';
+import { getUser, logout } from '../api/session.js';
 import { pastel } from '../theme.js';
 
 export default function TopBar() {
@@ -20,7 +20,7 @@ export default function TopBar() {
         {user && (
           <>
             <Chip
-              label={`${user.username} \u00b7 ${user.department}`}
+              label={`${user.username} · ${user.department}`}
               sx={{ backgroundColor: pastel.blue }}
             />
             <Button
