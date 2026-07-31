@@ -5,7 +5,7 @@ import {
   verifySecret,
   checkPasswordPolicy,
   normalizeSecurityAnswer,
-} from '../src/services/passwords.js';
+} from '../../src/shared/services/passwords.js';
 
 describe('checkPasswordPolicy', () => {
   test('accepts a fully compliant password', () => {

@@ -4,17 +4,15 @@ import assert from 'node:assert/strict';
 // In-memory database for these tests — must be set BEFORE importing db.js
 process.env.DB_PATH = ':memory:';
 
-const { db } = await import('../src/db.js');
+const { db } = await import('../../src/shared/db.js');
 const {
   createSession,
   isSessionActive,
   rotateSession,
   revokeSessionByRefresh,
   revokeAllUserSessions,
-  saveChallenge,
-  consumeChallenge,
-} = await import('../src/services/tokens.js');
-const { hashSecret } = await import('../src/services/passwords.js');
+} = await import('../../src/auth/services/sessions.js');
+const { hashSecret } = await import('../../src/shared/services/passwords.js');
 
 function makeUser(username) {
   const result = db
@@ -30,7 +28,7 @@ describe('sessions: creation and revocation anchor', () => {
   let userId;
 
   before(() => {
-    userId = makeUser('testuser');
+    userId = makeUser('sessionuser');
   });
 
   test('a fresh session is active', () => {
@@ -70,23 +68,5 @@ describe('sessions: creation and revocation anchor', () => {
     assert.ok(revoked >= 2);
     assert.equal(isSessionActive(a.sid), false);
     assert.equal(isSessionActive(b.sid), false);
-  });
-});
-
-describe('challenges (WebAuthn/TOTP pending state)', () => {
-  test('save + consume returns the challenge', () => {
-    saveChallenge('k1', 'challenge-abc', 60);
-    assert.equal(consumeChallenge('k1'), 'challenge-abc');
-  });
-
-  test('challenges are single-use', () => {
-    saveChallenge('k2', 'challenge-xyz', 60);
-    consumeChallenge('k2');
-    assert.equal(consumeChallenge('k2'), null);
-  });
-
-  test('expired challenges are rejected', () => {
-    saveChallenge('k3', 'old', -1); // already expired
-    assert.equal(consumeChallenge('k3'), null);
   });
 });
