@@ -22,6 +22,12 @@ import {
   saveChallenge,
   consumeChallenge,
 } from '../services/tokens.js';
+import {
+  isValidDescriptor,
+  parseStoredDescriptor,
+  euclideanDistance,
+  isFaceMatch,
+} from '../services/face.js';
 
 const USERNAME_RE = /^[a-zA-Z0-9_.-]{3,32}$/;
 
@@ -212,14 +218,24 @@ export default async function authRoutes(app) {
     const user = enrollGuard(app, request, reply);
     if (!user) return;
 
-    const { descriptor } = request.body || {};
-    if (!descriptor || !Array.isArray(descriptor) || descriptor.length !== 128) {
+    const { descriptor, confirmReplace } = request.body || {};
+    if (!isValidDescriptor(descriptor)) {
       return reply.code(400).send({ error: 'Vector facial inválido. Asegúrate de escanear correctamente.' });
     }
+    if (user.mfa_type && user.mfa_type !== 'face' && !confirmReplace) {
+      return reply.code(409).send({ error: `Ya tienes ${user.mfa_type} configurado.` });
+    }
 
-    db.prepare(
-      `UPDATE users SET face_descriptor = ?, mfa_type = 'face', mfa_enrolled_at = unixepoch() WHERE id = ?`
-    ).run(JSON.stringify(descriptor), user.id);
+    try {
+      db.prepare(
+        `UPDATE users SET face_descriptor = ?, mfa_type = 'face', mfa_enrolled_at = unixepoch() WHERE id = ?`
+      ).run(JSON.stringify(descriptor), user.id);
+    } catch (err) {
+      if (String(err.code).startsWith('SQLITE_CONSTRAINT')) {
+        return reply.code(409).send({ error: 'Base desactualizada: resetea server/data y vuelve a intentar.' });
+      }
+      throw err;
+    }
 
     return { enrolled: true, mfaType: 'face' };
   });
@@ -338,7 +354,7 @@ export default async function authRoutes(app) {
 
   app.post('/login/face-verify', async (request, reply) => {
     const { ticket, descriptor } = request.body || {};
-    
+
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
@@ -347,22 +363,19 @@ export default async function authRoutes(app) {
       return reply.code(401).send({ error: 'El usuario no tiene un rostro registrado' });
     }
 
-    if (!descriptor || !Array.isArray(descriptor) || descriptor.length !== 128) {
+    if (!isValidDescriptor(descriptor)) {
       return reply.code(400).send({ error: 'El rostro enviado no es válido' });
     }
 
-    const savedDescriptor = JSON.parse(user.face_descriptor);
-    const liveDescriptor = descriptor;
-    
-    let distance = 0;
-    for (let i = 0; i < 128; i++) {
-      distance += Math.pow(savedDescriptor[i] - liveDescriptor[i], 2);
+    const savedDescriptor = parseStoredDescriptor(user.face_descriptor);
+    if (!savedDescriptor) {
+      return reply.code(401).send({ error: 'Rostro no reconocido' });
     }
-    distance = Math.sqrt(distance);
 
-    const threshold = 4.0
-    if (distance > threshold) {
-      return reply.code(401).send({ error: `Rostro no reconocido (Diferencia: ${distance.toFixed(2)})` });
+    const distance = euclideanDistance(savedDescriptor, descriptor);
+    const threshold = config.faceMatchThreshold;
+    if (!isFaceMatch(distance, threshold)) {
+      return reply.code(401).send({ error: 'Rostro no reconocido' });
     }
 
     return issueTokens(app, user, request.headers['user-agent']);
