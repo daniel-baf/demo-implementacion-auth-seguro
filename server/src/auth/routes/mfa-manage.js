@@ -119,4 +119,17 @@ export default async function mfaManageRoutes(app) {
     }
     return { deleted: true };
   });
+
+  app.delete('/face/:id', async (request, reply) => {
+    if (countMfaMethods(request.user.sub) <= 1) {
+      return reply.code(409).send({ error: 'cannot remove the last MFA method' });
+    }
+    const result = db
+      .prepare(`DELETE FROM face_credentials WHERE id = ? AND user_id = ?`)
+      .run(Number(request.params.id), request.user.sub);
+    if (result.changes === 0) {
+      return reply.code(404).send({ error: 'method not found' });
+    }
+    return { deleted: true };
+  });
 }

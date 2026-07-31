@@ -9,6 +9,7 @@ import { verifySecret } from '../../shared/services/passwords.js';
 import { verifyPurposeToken, signPurposeToken, issueTokens } from '../services/jwt.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { getAvailableMfa } from '../services/mfa.js';
+import { isValidDescriptor, euclideanDistance, FACE_MATCH_THRESHOLD } from '../services/face.js';
 
 export default async function loginRoutes(app) {
   app.post('/login', async (request, reply) => {
@@ -118,6 +119,36 @@ export default async function loginRoutes(app) {
       verification.authenticationInfo.newCounter,
       stored.id
     );
+
+    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
+    return issueTokens(app, user, request.headers['user-agent']);
+  });
+
+  app.post('/login/face-verify', async (request, reply) => {
+    const { ticket, descriptor } = request.body || {};
+    const payload = verifyPurposeToken(app, ticket, 'mfa');
+    if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
+
+    if (!isValidDescriptor(descriptor)) {
+      return reply.code(400).send({ error: 'El rostro enviado no es valido' });
+    }
+
+    const credentials = db
+      .prepare(`SELECT descriptor FROM face_credentials WHERE user_id = ?`)
+      .all(payload.sub);
+    if (credentials.length === 0) {
+      return reply.code(401).send({ error: 'El usuario no tiene un rostro registrado' });
+    }
+
+    let best = Infinity;
+    for (const cred of credentials) {
+      const distance = euclideanDistance(JSON.parse(cred.descriptor), descriptor);
+      if (distance < best) best = distance;
+    }
+
+    if (best > FACE_MATCH_THRESHOLD) {
+      return reply.code(401).send({ error: `Rostro no reconocido (Diferencia: ${best.toFixed(2)})` });
+    }
 
     const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
     return issueTokens(app, user, request.headers['user-agent']);

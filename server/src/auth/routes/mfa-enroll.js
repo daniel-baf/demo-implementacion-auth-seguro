@@ -6,6 +6,7 @@ import { config } from '../../shared/config.js';
 import { enrollGuard } from '../helpers/enroll-guard.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { markEnrolled } from '../services/mfa.js';
+import { isValidDescriptor } from '../services/face.js';
 
 /** Mounted at /auth/enroll — first MFA method, before any session exists. */
 export default async function mfaEnrollRoutes(app) {
@@ -101,5 +102,26 @@ export default async function mfaEnrollRoutes(app) {
     markEnrolled(user.id);
 
     return { enrolled: true, mfaType: 'webauthn' };
+  });
+
+  app.post('/face', async (request, reply) => {
+    const user = enrollGuard(app, request, reply);
+    if (!user) return;
+
+    const { descriptor, label } = request.body || {};
+    if (!isValidDescriptor(descriptor)) {
+      return reply
+        .code(400)
+        .send({ error: 'Vector facial invalido. Asegurate de escanear correctamente.' });
+    }
+
+    db.prepare(`INSERT INTO face_credentials (user_id, descriptor, label) VALUES (?, ?, ?)`).run(
+      user.id,
+      JSON.stringify(descriptor),
+      label || 'Rostro'
+    );
+    markEnrolled(user.id);
+
+    return { enrolled: true, mfaType: 'face' };
   });
 }
