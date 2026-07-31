@@ -233,8 +233,8 @@ enrolamiento `10m`, token de reset `5m`.
 graph LR
     PUSH["push a main<br/>o pull request"] --> CI["GitHub Actions<br/>ubuntu-latest, Node 22"]
     CI --> I["npm ci en server/"]
-    I --> UT["npm test<br/>unit: passwords + tokens"]
-    UT --> SD["node src/seed.js"]
+    I --> UT["npm test<br/>unit: passwords, sessions, challenges, guards"]
+    UT --> SD["node src/scripts/seed.js"]
     SD --> UP["node src/index.js &<br/>espera /health hasta 30s"]
     UP --> E2E["node scripts/smoke-test.mjs<br/>29 assertions"]
     E2E --> OK["verde"]

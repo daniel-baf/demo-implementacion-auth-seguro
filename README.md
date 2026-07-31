@@ -63,18 +63,18 @@ en cada seed** (como debe ser) — para verlos, copia y pega:
 
 ```bash
 # Ver usuarios + contraseñas + secretos TOTP + respuestas de seguridad
-docker compose exec server node src/show-credentials.js
+docker compose exec server npm run credentials
 ```
 
 ¿Sin teléfono a mano? Genera el código de 6 dígitos directamente:
 
 ```bash
-docker compose exec server node src/totp-code.js alice
+docker compose exec server npm run code -- alice
 # alice -> 483920  (valid for ~27s)
 ```
 
-> Si corres el backend en local (sin Docker): `npm run credentials` y
-> `npm run code -- alice` dentro de `server/`.
+> Si corres el backend en local (sin Docker), son los mismos comandos sin el
+> prefijo `docker compose exec server`, ejecutados dentro de `server/`.
 
 Para configurar tu teléfono: Google Authenticator → *añadir clave manualmente* → pega el
 `TOTP secret` del usuario que quieras.

@@ -117,7 +117,7 @@ a HTTPS.
 
 - `users.totp_secret` se guarda sin cifrar. Una filtración de la base de datos
   compromete el segundo factor de todos los usuarios.
-- `server/src/seed.js` vuelca contraseñas, secretos TOTP y respuestas de seguridad a
+- `server/src/scripts/seed.js` vuelca contraseñas, secretos TOTP y respuestas de seguridad a
   `server/data/.seed-output.json`. Está anotado en el código como algo que **nunca**
   debe hacerse fuera de la demo, y es lo que permite a `show-credentials.js` y
   `totp-code.js` funcionar en clase sin un teléfono.
