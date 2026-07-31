@@ -1,24 +1,29 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import jwt from '@fastify/jwt';
-import { config } from './config.js';
-import authPlugin from './plugins/auth.js';
-import authRoutes from './routes/auth.js';
-import notesRoutes from './routes/notes.js';
-import adminRoutes from './routes/admin.js';
+import { config } from './shared/config.js';
+import authModule, { authGuards } from './auth/index.js';
+import electionsModule from './elections/index.js';
+import settingsModule from './settings/index.js';
+import adminModule from './admin/index.js';
 
-export async function buildApp() {
-  const app = Fastify({ logger: true });
+/**
+ * One line per feature module. Each module owns its own routes, services,
+ * models and guards; nothing here knows what is inside them.
+ */
+export async function buildApp({ logger = true } = {}) {
+  const app = Fastify({ logger });
 
   await app.register(cors, { origin: config.origin });
   await app.register(jwt, { secret: config.jwtSecret });
-  await app.register(authPlugin);
+  await app.register(authGuards);
 
-  app.get('/health', async () => ({ ok: true, service: 'notas-seguras' }));
+  app.get('/health', async () => ({ ok: true, service: 'voto-seguro' }));
 
-  await app.register(authRoutes, { prefix: '/auth' });
-  await app.register(notesRoutes, { prefix: '/notes' });
-  await app.register(adminRoutes, { prefix: '/admin' });
+  await app.register(authModule, { prefix: '/auth' });
+  await app.register(electionsModule);
+  await app.register(settingsModule, { prefix: '/settings' });
+  await app.register(adminModule, { prefix: '/admin' });
 
   return app;
 }

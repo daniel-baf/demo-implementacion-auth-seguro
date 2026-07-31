@@ -27,4 +27,4 @@ ENV PORT=3000 \
 EXPOSE 3000
 
 # Seed demo data on first boot of the volume, then start the API.
-CMD ["sh", "-c", "node src/seed-if-empty.js && node src/index.js"]
+CMD ["sh", "-c", "node src/scripts/seed-if-empty.js && node src/index.js"]

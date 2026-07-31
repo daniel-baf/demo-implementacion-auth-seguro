@@ -6,6 +6,9 @@ services:
     user: "1000:1000"
     environment:
       JWT_SECRET: ${JWT_SECRET:-local-demo-secret-change-me}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-only-32-byte-key-change-in-prod}
+      VOTE_SECRET: ${VOTE_SECRET:-dev-only-vote-hmac-secret}
+      RP_NAME: ${RP_NAME:-Voto Seguro Demo}
       RP_ID: ${RP_ID:-localhost}
       ORIGIN: ${ORIGIN:-http://localhost:8080}
       PORT: 3000
