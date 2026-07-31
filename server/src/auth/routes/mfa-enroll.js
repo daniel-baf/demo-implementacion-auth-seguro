@@ -6,7 +6,7 @@ import { config } from '../../shared/config.js';
 import { enrollGuard } from '../helpers/enroll-guard.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { markEnrolled } from '../services/mfa.js';
-import { isValidDescriptor } from '../services/face.js';
+import { isValidDescriptor, serializeDescriptor } from '../services/face.js';
 
 /** Mounted at /auth/enroll — first MFA method, before any session exists. */
 export default async function mfaEnrollRoutes(app) {
@@ -117,7 +117,7 @@ export default async function mfaEnrollRoutes(app) {
 
     db.prepare(`INSERT INTO face_credentials (user_id, descriptor, label) VALUES (?, ?, ?)`).run(
       user.id,
-      JSON.stringify(descriptor),
+      serializeDescriptor(descriptor),
       label || 'Rostro'
     );
     markEnrolled(user.id);

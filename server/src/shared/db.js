@@ -45,8 +45,10 @@ CREATE TABLE IF NOT EXISTS webauthn_credentials (
   created_at INTEGER NOT NULL DEFAULT (unixepoch())
 );
 
--- The 128-float descriptor face-api.js extracts from a face, stored as JSON.
--- Unlike a passkey this is not a keypair: it is the biometric template itself.
+-- The 128-float descriptor face-api.js extracts from a face, stored as JSON
+-- encrypted at rest (see auth/services/face.js). Unlike a passkey this is not
+-- a keypair: it is the biometric template itself, and a leaked face cannot be
+-- rotated. Never widen a SELECT on this table to a star select.
 CREATE TABLE IF NOT EXISTS face_credentials (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

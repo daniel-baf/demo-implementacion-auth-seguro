@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link as RouterLink, useNavigate, useSearchParams } from 'react-router-dom';
 import { startAuthentication } from '@simplewebauthn/browser';
-import * as faceapi from '@vladmandic/face-api';
 import { Alert, Box, Button, Card, CardContent, Link, TextField, Typography, Chip } from '@mui/material';
 import {
   login,
@@ -13,6 +12,7 @@ import {
 } from '../services/auth-api.js';
 import { saveTokens } from '../../shared/api/session.js';
 import { pastel } from '../../shared/theme.js';
+import FaceScanner from '../components/FaceScanner.jsx';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -25,50 +25,6 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const videoRef = useRef(null);
-
-  // The camera and the 6.8 MB of models are only pulled in once the user
-  // actually picks the face factor, and are torn down when they back out.
-  useEffect(() => {
-    if (selectedMethod?.handler !== 'face') return undefined;
-
-    let cancelled = false;
-    let stream;
-
-    (async () => {
-      try {
-        await Promise.all([
-          faceapi.nets.tinyFaceDetector.loadFromUri('/models'),
-          faceapi.nets.faceLandmark68Net.loadFromUri('/models'),
-          faceapi.nets.faceRecognitionNet.loadFromUri('/models'),
-        ]);
-      } catch {
-        if (!cancelled) setError('No se pudieron cargar los modelos de reconocimiento');
-        return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (cancelled) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        if (videoRef.current) videoRef.current.srcObject = stream;
-      } catch (err) {
-        if (!cancelled) {
-          setError(
-            err.name === 'NotAllowedError'
-              ? 'Permiso de camara denegado. Habilitalo en tu navegador.'
-              : 'No se pudo acceder a la camara'
-          );
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
-    };
-  }, [selectedMethod]);
 
   async function finishLogin(data) {
     saveTokens(data);
@@ -127,22 +83,12 @@ export default function Login() {
     }
   }
 
-  async function handleFaceLogin() {
+  /** Receives the real descriptor FaceScanner extracted from the camera. */
+  async function handleFaceLogin(descriptor) {
     setError('');
     setBusy(true);
     try {
-      if (!videoRef.current) throw new Error('La camara no esta lista');
-
-      const detection = await faceapi
-        .detectSingleFace(videoRef.current, new faceapi.TinyFaceDetectorOptions())
-        .withFaceLandmarks()
-        .withFaceDescriptor();
-
-      if (!detection) {
-        throw new Error('No se detecto ningun rostro. Asegurate de estar bien iluminado.');
-      }
-
-      const { status, data } = await loginFaceVerify(mfaTicket, Array.from(detection.descriptor));
+      const { status, data } = await loginFaceVerify(mfaTicket, descriptor);
       if (status !== 200) throw new Error(data?.error || 'Rostro no reconocido');
       finishLogin(data);
     } catch (err) {
@@ -255,33 +201,15 @@ export default function Login() {
                 <Chip label={selectedMethod.label} sx={{ backgroundColor: pastel.peach }} />
                 <Typography fontWeight={700}>Verificacion facial</Typography>
               </Box>
-              <video
-                ref={videoRef}
-                autoPlay
-                muted
-                playsInline
-                style={{
-                  width: 260,
-                  height: 260,
-                  objectFit: 'cover',
-                  borderRadius: '50%',
-                  border: '3px solid #0D0D0D',
-                  backgroundColor: '#000',
-                }}
+              <FaceScanner
+                busy={busy}
+                actionLabel="Escanear rostro"
+                busyLabel="Validando..."
+                cancelLabel="Elegir otro metodo"
+                onCapture={handleFaceLogin}
+                onError={setError}
+                onCancel={() => setSelectedMethod(null)}
               />
-              <Button
-                variant="contained"
-                color="warning"
-                size="large"
-                disabled={busy}
-                onClick={handleFaceLogin}
-                fullWidth
-              >
-                {busy ? 'Validando...' : 'Escanear rostro'}
-              </Button>
-              <Button variant="text" onClick={() => setSelectedMethod(null)}>
-                Elegir otro metodo
-              </Button>
             </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>
