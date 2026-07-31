@@ -3,7 +3,8 @@
  *
  * A descriptor is the 128-float vector face-api.js extracts from a face.
  * Two captures of the same person land close together in that space; two
- * different people land far apart. "Close enough" is FACE_MATCH_THRESHOLD.
+ * different people land far apart. "Close enough" is config.faceMatchThreshold,
+ * which is validated at boot — see shared/config.js.
  *
  * Two rules hold everywhere in this file:
  *  - Fail closed. Anything we cannot parse, decrypt or compare is treated as
@@ -14,11 +15,6 @@
 import { encryptField, decryptField } from '../../shared/services/encryption.js';
 
 export const DESCRIPTOR_LENGTH = 128;
-
-// TODO(review PR #1): this value is under discussion. face-api's own
-// recommendation is 0.6, and two different people rarely exceed 1.2, so 4.0
-// currently accepts every face. Calibrating it is its own follow-up PR.
-export const FACE_MATCH_THRESHOLD = 4.0;
 
 /** Shape check: 128 real numbers, nothing else. */
 export function isValidDescriptor(value) {

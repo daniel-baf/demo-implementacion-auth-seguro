@@ -9,7 +9,7 @@ import { verifySecret } from '../../shared/services/passwords.js';
 import { verifyPurposeToken, signPurposeToken, issueTokens } from '../services/jwt.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { getAvailableMfa } from '../services/mfa.js';
-import { isValidDescriptor, bestDistance, FACE_MATCH_THRESHOLD } from '../services/face.js';
+import { isValidDescriptor, bestDistance } from '../services/face.js';
 import { rateLimit } from '../../shared/helpers/rate-limit.js';
 
 // A face is a shared secret the user cannot rotate, so brute-forcing the
@@ -166,7 +166,7 @@ export default async function loginRoutes(app) {
     // Negated on purpose: `best > threshold` lets Infinity/NaN through, this
     // form denies anything that is not provably close enough. The distance
     // itself is never returned — it is an oracle for refining an attack.
-    if (!(best <= FACE_MATCH_THRESHOLD)) {
+    if (!(best <= config.faceMatchThreshold)) {
       return reply.code(401).send({ error: 'Rostro no reconocido' });
     }
 

@@ -2,13 +2,13 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   DESCRIPTOR_LENGTH,
-  FACE_MATCH_THRESHOLD,
   isValidDescriptor,
   euclideanDistance,
   serializeDescriptor,
   parseDescriptor,
   bestDistance,
 } from '../../src/auth/services/face.js';
+import { config } from '../../src/shared/config.js';
 
 /** A descriptor whose distance to `zeros` is exactly `distance`. */
 function descriptorAtDistance(distance) {
@@ -135,19 +135,38 @@ describe('bestDistance', () => {
   });
 });
 
-// Calibrating FACE_MATCH_THRESHOLD is a separate PR. What this file pins is
-// the property that has to hold at *any* threshold: an unusable descriptor is
-// Infinity, so `distance <= threshold` denies no matter what the number is.
-describe('deny check holds at any threshold', () => {
-  const denies = (distance, threshold) => !(distance <= threshold);
+// The deny check the login handler uses, verbatim.
+const denies = (distance, threshold = config.faceMatchThreshold) => !(distance <= threshold);
 
-  test('denies an unusable stored descriptor even with a permissive threshold', () => {
-    assert.equal(denies(bestDistance(zeros, ['not-json']), FACE_MATCH_THRESHOLD), true);
+describe('deny check', () => {
+  test('denies an unusable stored descriptor, whatever the threshold', () => {
+    assert.equal(denies(bestDistance(zeros, ['not-json'])), true);
     assert.equal(denies(bestDistance(zeros, []), 1e9), true);
   });
 
   test('accepts an identical face', () => {
-    const rows = [serializeDescriptor(zeros)];
-    assert.equal(denies(bestDistance(zeros, rows), FACE_MATCH_THRESHOLD), false);
+    assert.equal(denies(bestDistance(zeros, [serializeDescriptor(zeros)])), false);
+  });
+});
+
+// The typo (4.0 instead of a sane value) shipped because nothing pinned the
+// boundary. These are the assertions that would have caught it.
+describe('threshold boundary at the configured 0.6', () => {
+  const accepts = (d) => !denies(euclideanDistance(zeros, descriptorAtDistance(d)));
+
+  test('the configured threshold is the face-api validated default', () => {
+    assert.equal(config.faceMatchThreshold, 0.6);
+  });
+
+  test('accepts a second capture of the same face', () => {
+    assert.equal(accepts(0.59), true);
+  });
+
+  test('rejects just past the threshold', () => {
+    assert.equal(accepts(0.61), false);
+  });
+
+  test('rejects a different person (typical inter-person distance)', () => {
+    assert.equal(accepts(1.1), false);
   });
 });

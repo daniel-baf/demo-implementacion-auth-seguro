@@ -34,4 +34,7 @@ export const manageWebAuthnOptions = () =>
 export const manageWebAuthnVerify = (response, label) =>
   apiFetch('/auth/mfa/webauthn/verify', { method: 'POST', body: { response, label } });
 
+export const manageFace = (descriptor, label) =>
+  apiFetch('/auth/mfa/face', { method: 'POST', body: { descriptor, label } });
+
 export const deleteMethod = (type, id) => apiFetch(`/auth/mfa/${type}/${id}`, { method: 'DELETE' });
