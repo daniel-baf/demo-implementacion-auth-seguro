@@ -1,0 +1,133 @@
+import { generateSecret } from 'otplib';
+import fs from 'node:fs';
+import { db } from '../shared/db.js';
+import { hashSecret, normalizeSecurityAnswer } from '../shared/services/passwords.js';
+import { encryptField } from '../shared/services/encryption.js';
+import { generateBlindSalt } from '../elections/services/voting.js';
+
+const USERS = [
+  {
+    username: 'admin',
+    password: 'Admin#Segura2026!',
+    role: 'admin',
+    department: 'it',
+    securityQuestion: 'Nombre de tu primera mascota',
+    securityAnswer: 'odin',
+    phone: '502-5555-0001',
+    email: 'admin@votoseguro.gt',
+    dpi: '1234567890101',
+    isCandidate: false,
+  },
+  {
+    username: 'alice',
+    password: 'Alice#Ventas2026!',
+    role: 'user',
+    department: 'ventas',
+    securityQuestion: 'Ciudad donde naciste',
+    securityAnswer: 'bogota',
+    phone: '502-5555-0002',
+    email: 'alice@votoseguro.gt',
+    dpi: '2345678901202',
+    isCandidate: true,
+  },
+  {
+    username: 'bob',
+    password: 'Bob#Ventas2026!',
+    role: 'user',
+    department: 'ventas',
+    securityQuestion: 'Comida favorita',
+    securityAnswer: 'ramen',
+    phone: '502-5555-0003',
+    email: 'bob@votoseguro.gt',
+    dpi: '3456789012303',
+    isCandidate: true,
+  },
+  {
+    username: 'carol',
+    password: 'Carol#Ingenieria2026!',
+    role: 'user',
+    department: 'ingenieria',
+    securityQuestion: 'Nombre de tu abuela',
+    securityAnswer: 'rosa',
+    phone: '502-5555-0004',
+    email: 'carol@votoseguro.gt',
+    dpi: '4567890123404',
+    isCandidate: true,
+  },
+];
+
+const ELECTIONS = [
+  { department: 'ventas', title: 'Representante de Ventas 2026', description: 'Elige al representante del departamento para el consejo.' },
+  { department: 'ingenieria', title: 'Lider Tecnico 2026', description: 'Votacion para lider tecnico del equipo.' },
+];
+
+console.log('Seeding demo data (wiping existing rows)...');
+
+db.exec(`
+  DELETE FROM challenges;
+  DELETE FROM votes;
+  DELETE FROM election_blind_salts;
+  DELETE FROM elections;
+  DELETE FROM sessions;
+  DELETE FROM totp_credentials;
+  DELETE FROM webauthn_credentials;
+  DELETE FROM users;
+  DELETE FROM sqlite_sequence WHERE name IN ('users','elections','votes','totp_credentials','webauthn_credentials');
+`);
+
+const seedOutput = {};
+const insertUser = db.prepare(
+  `INSERT INTO users (username, password_hash, role, department,
+                      security_question, security_answer_hash,
+                      phone_encrypted, email_encrypted, dpi_encrypted,
+                      is_candidate, mfa_enrolled_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
+);
+
+for (const u of USERS) {
+  const totpSecret = generateSecret();
+  insertUser.run(
+    u.username,
+    hashSecret(u.password),
+    u.role,
+    u.department,
+    u.securityQuestion,
+    hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
+    encryptField(u.phone),
+    encryptField(u.email),
+    encryptField(u.dpi),
+    u.isCandidate ? 1 : 0
+  );
+
+  const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
+  db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
+    user.id,
+    totpSecret,
+    'Authenticator App'
+  );
+
+  seedOutput[u.username] = {
+    password: u.password,
+    department: u.department,
+    role: u.role,
+    isCandidate: u.isCandidate,
+    totpSecret,
+    securityQuestion: u.securityQuestion,
+    securityAnswer: u.securityAnswer,
+  };
+}
+
+for (const e of ELECTIONS) {
+  const salt = generateBlindSalt();
+  const info = db
+    .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
+    .run(e.department, e.title, e.description);
+  db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
+    info.lastInsertRowid,
+    salt
+  );
+}
+
+const outPath = new URL('../../data/.seed-output.json', import.meta.url).pathname;
+fs.writeFileSync(outPath, JSON.stringify(seedOutput, null, 2));
+console.log(`Seed complete. Credentials written to ${outPath}`);

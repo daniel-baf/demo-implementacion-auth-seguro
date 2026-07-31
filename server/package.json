@@ -6,10 +6,10 @@
   "scripts": {
     "dev": "node --watch src/index.js",
     "start": "node src/index.js",
-    "seed": "node src/seed.js",
-    "credentials": "node src/show-credentials.js",
-    "code": "node src/totp-code.js",
-    "test": "node --test 'test/*.test.js'"
+    "seed": "node src/scripts/seed.js",
+    "credentials": "node src/scripts/show-credentials.js",
+    "code": "node src/scripts/totp-code.js",
+    "test": "node --test 'test/**/*.test.js'"
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",

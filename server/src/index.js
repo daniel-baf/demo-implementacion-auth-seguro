@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { config } from './config.js';
+import { config } from './shared/config.js';
 
 const app = await buildApp();
 
