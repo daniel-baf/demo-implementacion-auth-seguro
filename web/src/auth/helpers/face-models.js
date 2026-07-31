@@ -1,6 +1,6 @@
 import * as faceapi from '@vladmandic/face-api';
 
-const MODEL_URI = '/models';
+const MODEL_URI = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
 let pending = null;
 
