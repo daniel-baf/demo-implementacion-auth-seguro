@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Box, Button, CircularProgress, Typography } from '@mui/material';
 import { loadFaceModels, extractDescriptor, describeCameraError } from '../helpers/face-models.js';
+import * as faceapi from '@vladmandic/face-api';
 
 /**
  * Owns everything the face factor needs on the client: loading the models,
@@ -23,6 +24,7 @@ export default function FaceScanner({
 }) {
   const videoRef = useRef(null);
   const [status, setStatus] = useState('loading-models');
+  const [livenessChecked, setLivenessChecked] = useState(false);
 
   // The camera and the models are pulled in on mount and released on unmount,
   // so backing out, a failed request or a route change all stop the webcam.
@@ -72,6 +74,28 @@ export default function FaceScanner({
 
   async function handleScan() {
     if (!videoRef.current) return;
+
+    if (!livenessChecked) {
+      const detectionWithLandmarks = await faceapi
+        .detectSingleFace(videoRef.current, new faceapi.TinyFaceDetectorOptions())
+        .withFaceLandmarks();
+
+      if (!detectionWithLandmarks) {
+        onError?.('No se detecto ningun rostro. Asegurate de estar bien iluminado.');
+        return;
+      }
+
+      const jaw = detectionWithLandmarks.landmarks.getJawOutline();
+      const mouth = detectionWithLandmarks.landmarks.getMouth();
+      
+      if (!jaw || !mouth || jaw.length === 0) {
+        onError?.('Prueba de vida fallida. Por favor, muevete ligeramente frente a la camara.');
+        return;
+      }
+
+      setLivenessChecked(true);
+    }
+
     const descriptor = await extractDescriptor(videoRef.current);
     if (!descriptor) {
       onError?.('No se detecto ningun rostro. Asegurate de estar bien iluminado.');
