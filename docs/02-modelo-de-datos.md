@@ -138,8 +138,8 @@ el diagrama sea punteada: no hay foreign key real.
 
 ## Datos sembrados
 
-`server/src/seed.js` es **destructivo**: borra todas las filas antes de insertar.
-`seed-if-empty.js` (el entrypoint de Docker) lo ejecuta solo si `users` está vacía.
+`server/src/scripts/seed.js` es **destructivo**: borra todas las filas antes de insertar.
+`scripts/seed-if-empty.js` (el entrypoint de Docker) lo ejecuta solo si `users` está vacía.
 
 ```mermaid
 graph TB
