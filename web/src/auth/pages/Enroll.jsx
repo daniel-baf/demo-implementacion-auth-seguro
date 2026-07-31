@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { startRegistration } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material';
@@ -8,6 +8,7 @@ import {
   enrollTotpVerify,
   enrollWebAuthnOptions,
   enrollWebAuthnVerify,
+  enrollFace,
 } from '../services/mfa-api.js';
 
 export default function Enroll() {
@@ -22,6 +23,7 @@ export default function Enroll() {
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const videoRef = useRef(null);
 
   useEffect(() => {
     if (!enrollToken) { navigate('/registro', { replace: true }); return; }
@@ -60,6 +62,40 @@ export default function Enroll() {
     finally { setBusy(false); }
   }
 
+  function stopCamera() {
+    const stream = videoRef.current?.srcObject;
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+  }
+
+  async function startFace() {
+    setError('');
+    setMode('face');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      if (videoRef.current) videoRef.current.srcObject = stream;
+    } catch {
+      setError('No se pudo acceder a la camara');
+    }
+  }
+
+  async function enrollFaceDescriptor() {
+    setError('');
+    setBusy(true);
+    try {
+      // TODO(review PR #1): placeholder. This must extract the real descriptor
+      // with faceapi, the way Login.jsx already does, before this ships.
+      const mockDescriptor = Array.from({ length: 128 }, () => Math.random() * 0.5);
+      const { status, data } = await enrollFace(enrollToken, mockDescriptor);
+      if (status !== 200) throw new Error(data?.error || 'No se pudo registrar el rostro');
+      stopCamera();
+      setMode('done');
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!enrollToken) return null;
 
   return (
@@ -92,6 +128,37 @@ export default function Enroll() {
                 Verificar y activar
               </Button>
             </Box>
+          ) : mode === 'face' ? (
+            <Box sx={{ display: 'grid', gap: 2, placeItems: 'center' }}>
+              <Typography fontWeight={700}>Algo que ERES: escanea tu rostro</Typography>
+              <video
+                ref={videoRef}
+                autoPlay
+                muted
+                playsInline
+                style={{
+                  width: 260,
+                  height: 260,
+                  objectFit: 'cover',
+                  borderRadius: '50%',
+                  border: '3px solid #0D0D0D',
+                  backgroundColor: '#000',
+                }}
+              />
+              <Button
+                variant="contained"
+                color="warning"
+                size="large"
+                disabled={busy}
+                onClick={enrollFaceDescriptor}
+                fullWidth
+              >
+                {busy ? 'Registrando...' : 'Escanear y guardar rostro'}
+              </Button>
+              <Button variant="text" onClick={() => { stopCamera(); setMode(null); }}>
+                Volver
+              </Button>
+            </Box>
           ) : (
             <Box sx={{ display: 'grid', gap: 2 }}>
               <Typography variant="body1" sx={{ fontWeight: 500 }}>
@@ -102,6 +169,9 @@ export default function Enroll() {
               </Button>
               <Button variant="contained" color="secondary" size="large" disabled={busy || bioAvailable === false} onClick={startWebAuthn}>
                 Biometria del dispositivo
+              </Button>
+              <Button variant="contained" color="warning" size="large" onClick={startFace}>
+                Reconocimiento facial
               </Button>
               {bioAvailable === false && (
                 <Alert severity="warning">Este dispositivo no tiene autenticador biometrico.</Alert>

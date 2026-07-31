@@ -18,6 +18,9 @@ export const enrollWebAuthnOptions = (enrollToken) =>
 export const enrollWebAuthnVerify = (enrollToken, response) =>
   purposeTokenFetch('/auth/enroll/webauthn/verify', enrollToken, { response });
 
+export const enrollFace = (enrollToken, descriptor) =>
+  purposeTokenFetch('/auth/enroll/face', enrollToken, { descriptor });
+
 export const listMethods = () => apiFetch('/auth/mfa');
 
 export const manageTotpStart = () => apiFetch('/auth/mfa/totp/start', { method: 'POST' });
