@@ -41,5 +41,5 @@ jobs:
           done
           echo "API did not become healthy in time" && exit 1
 
-      - name: Smoke test (full e2e narrative: MFA, ABAC, RBAC, revocation)
+      - name: "Smoke test (full e2e narrative: MFA, ABAC, RBAC, revocation)"
         run: node scripts/smoke-test.mjs
