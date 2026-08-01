@@ -1,0 +1,43 @@
+# Render Blueprint for the Voto Seguro backend.
+#
+# Matches the existing manual-deploy notes in README.md ("Despliegue temporal
+# (Render + Cloudflare Pages o similar)"): only the backend is deployed here,
+# the frontend is expected to be deployed separately (e.g. Cloudflare Pages)
+# and pointed at this service's URL. RP_ID / ORIGIN stay `sync: false` exactly
+# as that table describes them — values the operator fills in by hand once
+# the frontend's own URL is known.
+databases:
+  - name: voto-seguro-db
+    plan: free
+    databaseName: voto_seguro
+    user: voto_seguro
+
+services:
+  - type: web
+    name: voto-seguro-server
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: voto-seguro-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ENCRYPTION_KEY
+        generateValue: true
+      - key: VOTE_SECRET
+        generateValue: true
+      - key: RP_NAME
+        value: Voto Seguro Demo
+      - key: RP_ID
+        sync: false
+      - key: ORIGIN
+        sync: false
+      - key: PORT
+        value: 3000
+      - key: HOST
+        value: 0.0.0.0

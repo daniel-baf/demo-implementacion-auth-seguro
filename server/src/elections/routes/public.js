@@ -8,36 +8,39 @@ export default async function electionsPublicRoutes(app) {
 
   app.get('/', async (request) => {
     const { sub: userId, department } = request.user;
-    const elections = repo.listByDepartment(department).map((election) =>
-      toElectionSummary(election, {
-        totalVotes: repo.countVotes(election.id),
-        hasVoted: repo.hasVoteWithProof(computeVoterProof(userId, election.id)),
-      })
+    const departmentElections = await repo.listByDepartment(department);
+    const elections = await Promise.all(
+      departmentElections.map(async (election) =>
+        toElectionSummary(election, {
+          totalVotes: await repo.countVotes(election.id),
+          hasVoted: await repo.hasVoteWithProof(computeVoterProof(userId, election.id)),
+        })
+      )
     );
     return { elections };
   });
 
   app.get('/:id', async (request, reply) => {
-    const election = repo.findInDepartment(request.params.id, request.user.department);
+    const election = await repo.findInDepartment(request.params.id, request.user.department);
     if (!election) return reply.code(404).send({ error: 'election not found' });
 
-    const hasVoted = repo.hasVoteWithProof(computeVoterProof(request.user.sub, election.id));
+    const hasVoted = await repo.hasVoteWithProof(computeVoterProof(request.user.sub, election.id));
 
     return {
       election,
-      candidates: repo.listCandidates(election.department),
+      candidates: await repo.listCandidates(election.department),
       hasVoted,
-      totalVotes: repo.countVotes(election.id),
+      totalVotes: await repo.countVotes(election.id),
       // Results stay hidden until you voted, so the tally cannot nudge your vote.
       results:
         hasVoted || election.status === 'closed'
-          ? repo.tally(election.id, election.department)
+          ? await repo.tally(election.id, election.department)
           : null,
     };
   });
 
   app.post('/:id/vote', async (request, reply) => {
-    const election = repo.findInDepartment(request.params.id, request.user.department);
+    const election = await repo.findInDepartment(request.params.id, request.user.department);
     if (!election) return reply.code(404).send({ error: 'election not found' });
     if (election.status !== 'active') {
       return reply.code(409).send({ error: 'election is not active' });
@@ -48,7 +51,7 @@ export default async function electionsPublicRoutes(app) {
       return reply.code(422).send({ error: 'candidateId is required' });
     }
 
-    const candidate = repo.findCandidate(candidateId, election.department);
+    const candidate = await repo.findCandidate(candidateId, election.department);
     if (!candidate) {
       return reply.code(422).send({ error: 'invalid candidate for this department' });
     }
@@ -56,16 +59,16 @@ export default async function electionsPublicRoutes(app) {
     // voterProof is a deterministic HMAC: it proves "this voter already voted
     // here" without storing who they voted for.
     const voterProof = computeVoterProof(request.user.sub, election.id);
-    if (repo.hasVoteWithProof(voterProof)) {
+    if (await repo.hasVoteWithProof(voterProof)) {
       return reply.code(409).send({ error: 'you have already voted in this election' });
     }
 
-    const salt = repo.getBlindSalt(election.id);
+    const salt = await repo.getBlindSalt(election.id);
     if (!salt) {
       return reply.code(500).send({ error: 'election salt missing' });
     }
 
-    repo.insertVote({
+    await repo.insertVote({
       electionId: election.id,
       voterProof,
       blindVoterId: computeBlindVoterId(request.user.sub, salt),
@@ -74,23 +77,23 @@ export default async function electionsPublicRoutes(app) {
 
     return {
       voted: true,
-      totalVotes: repo.countVotes(election.id),
-      results: repo.tally(election.id, election.department),
+      totalVotes: await repo.countVotes(election.id),
+      results: await repo.tally(election.id, election.department),
     };
   });
 
   app.get('/:id/results', async (request, reply) => {
-    const election = repo.findInDepartment(request.params.id, request.user.department);
+    const election = await repo.findInDepartment(request.params.id, request.user.department);
     if (!election) return reply.code(404).send({ error: 'election not found' });
 
-    const hasVoted = repo.hasVoteWithProof(computeVoterProof(request.user.sub, election.id));
+    const hasVoted = await repo.hasVoteWithProof(computeVoterProof(request.user.sub, election.id));
     if (!hasVoted && election.status === 'active') {
       return reply.code(403).send({ error: 'vote first to see the results' });
     }
 
     return {
-      totalVotes: repo.countVotes(election.id),
-      results: repo.tally(election.id, election.department),
+      totalVotes: await repo.countVotes(election.id),
+      results: await repo.tally(election.id, election.department),
     };
   });
 }

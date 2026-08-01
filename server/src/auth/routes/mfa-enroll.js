@@ -1,7 +1,7 @@
 import { generateSecret, generateURI, verify as verifyTotp } from 'otplib';
 import QRCode from 'qrcode';
 import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
-import { db } from '../../shared/db.js';
+import { query } from '../../shared/db.js';
 import { config } from '../../shared/config.js';
 import { enrollGuard } from '../helpers/enroll-guard.js';
 import { saveChallenge, consumeChallenge } from '../services/challenges.js';
@@ -11,7 +11,7 @@ import { isValidDescriptor, serializeDescriptor } from '../services/face.js';
 /** Mounted at /auth/enroll — first MFA method, before any session exists. */
 export default async function mfaEnrollRoutes(app) {
   app.post('/totp/start', async (request, reply) => {
-    const user = enrollGuard(app, request, reply);
+    const user = await enrollGuard(app, request, reply);
     if (!user) return;
 
     const secret = generateSecret();
@@ -21,7 +21,7 @@ export default async function mfaEnrollRoutes(app) {
   });
 
   app.post('/totp/verify', async (request, reply) => {
-    const user = enrollGuard(app, request, reply);
+    const user = await enrollGuard(app, request, reply);
     if (!user) return;
 
     const { code, secret, label } = request.body || {};
@@ -32,17 +32,17 @@ export default async function mfaEnrollRoutes(app) {
       return reply.code(401).send({ error: 'invalid TOTP code' });
     }
 
-    db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
+    await query(`INSERT INTO totp_credentials (user_id, secret, label) VALUES ($1, $2, $3)`, [
       user.id,
       secret,
-      label || 'Authenticator App'
-    );
-    markEnrolled(user.id);
+      label || 'Authenticator App',
+    ]);
+    await markEnrolled(user.id);
     return { enrolled: true, mfaType: 'totp' };
   });
 
   app.post('/webauthn/options', async (request, reply) => {
-    const user = enrollGuard(app, request, reply);
+    const user = await enrollGuard(app, request, reply);
     if (!user) return;
 
     const options = await generateRegistrationOptions({
@@ -57,16 +57,16 @@ export default async function mfaEnrollRoutes(app) {
         userVerification: 'required',
       },
     });
-    saveChallenge(`enroll:${user.id}`, options.challenge, 600);
+    await saveChallenge(`enroll:${user.id}`, options.challenge, 600);
     return options;
   });
 
   app.post('/webauthn/verify', async (request, reply) => {
-    const user = enrollGuard(app, request, reply);
+    const user = await enrollGuard(app, request, reply);
     if (!user) return;
 
     const { response, label } = request.body || {};
-    const expectedChallenge = consumeChallenge(`enroll:${user.id}`);
+    const expectedChallenge = await consumeChallenge(`enroll:${user.id}`);
     if (!expectedChallenge) {
       return reply.code(400).send({ error: 'no pending challenge, request options first' });
     }
@@ -88,24 +88,25 @@ export default async function mfaEnrollRoutes(app) {
     }
 
     const { credential } = verification.registrationInfo;
-    db.prepare(
+    await query(
       `INSERT INTO webauthn_credentials (user_id, credential_id, public_key, counter, transports, label)
-       VALUES (?, ?, ?, ?, ?, ?)`
-    ).run(
-      user.id,
-      credential.id,
-      Buffer.from(credential.publicKey),
-      credential.counter,
-      JSON.stringify(response.response?.transports || []),
-      label || 'Passkey'
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [
+        user.id,
+        credential.id,
+        Buffer.from(credential.publicKey),
+        credential.counter,
+        JSON.stringify(response.response?.transports || []),
+        label || 'Passkey',
+      ]
     );
-    markEnrolled(user.id);
+    await markEnrolled(user.id);
 
     return { enrolled: true, mfaType: 'webauthn' };
   });
 
   app.post('/face', async (request, reply) => {
-    const user = enrollGuard(app, request, reply);
+    const user = await enrollGuard(app, request, reply);
     if (!user) return;
 
     const { descriptor, label } = request.body || {};
@@ -115,12 +116,12 @@ export default async function mfaEnrollRoutes(app) {
         .send({ error: 'Vector facial invalido. Asegurate de escanear correctamente.' });
     }
 
-    db.prepare(`INSERT INTO face_credentials (user_id, descriptor, label) VALUES (?, ?, ?)`).run(
+    await query(`INSERT INTO face_credentials (user_id, descriptor, label) VALUES ($1, $2, $3)`, [
       user.id,
       serializeDescriptor(descriptor),
-      label || 'Rostro'
-    );
-    markEnrolled(user.id);
+      label || 'Rostro',
+    ]);
+    await markEnrolled(user.id);
 
     return { enrolled: true, mfaType: 'face' };
   });

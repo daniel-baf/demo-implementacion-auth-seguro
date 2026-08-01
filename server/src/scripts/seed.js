@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { db } from '../shared/db.js';
+import { query } from '../shared/db.js';
 import { hashSecret, normalizeSecurityAnswer } from '../shared/services/passwords.js';
 import { encryptField } from '../shared/services/encryption.js';
 import { generateBlindSalt } from '../elections/services/voting.js';
@@ -67,47 +67,46 @@ const ELECTIONS = [
 export async function seed() {
   console.log('Seeding demo data (wiping existing rows)...');
 
-  db.exec(`
-    DELETE FROM challenges;
-    DELETE FROM votes;
-    DELETE FROM election_blind_salts;
-    DELETE FROM elections;
-    DELETE FROM sessions;
-    DELETE FROM totp_credentials;
-    DELETE FROM webauthn_credentials;
-    DELETE FROM users;
-    DELETE FROM sqlite_sequence WHERE name IN ('users','elections','votes','totp_credentials','webauthn_credentials');
+  // TRUNCATE ... RESTART IDENTITY resets the SERIAL sequences in one step —
+  // the Postgres equivalent of the old DELETE FROM sqlite_sequence cleanup.
+  // CASCADE also clears face_credentials, which references users but was
+  // never listed in the original DELETE (it relied on ON DELETE CASCADE).
+  await query(`
+    TRUNCATE TABLE challenges, votes, election_blind_salts, elections, sessions,
+      totp_credentials, webauthn_credentials, face_credentials, users
+      RESTART IDENTITY CASCADE;
   `);
 
   const seedOutput = {};
-  const insertUser = db.prepare(
-    `INSERT INTO users (username, password_hash, role, department,
-                        security_question, security_answer_hash,
-                        phone_encrypted, email_encrypted, dpi_encrypted,
-                        is_candidate, mfa_enrolled_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
-  );
 
-for (const u of USERS) {
-    insertUser.run(
-      u.username,
-      hashSecret(u.password),
-      u.role,
-      u.department,
-      u.securityQuestion,
-      hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
-      encryptField(u.phone),
-      encryptField(u.email),
-      encryptField(u.dpi),
-      u.isCandidate ? 1 : 0
+  for (const u of USERS) {
+    const { rows } = await query(
+      `INSERT INTO users (username, password_hash, role, department,
+                          security_question, security_answer_hash,
+                          phone_encrypted, email_encrypted, dpi_encrypted,
+                          is_candidate, mfa_enrolled_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, EXTRACT(EPOCH FROM now())::int)
+       RETURNING id`,
+      [
+        u.username,
+        hashSecret(u.password),
+        u.role,
+        u.department,
+        u.securityQuestion,
+        hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
+        encryptField(u.phone),
+        encryptField(u.email),
+        encryptField(u.dpi),
+        u.isCandidate ? 1 : 0,
+      ]
     );
+    const userId = rows[0].id;
 
-    const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
-    db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
-      user.id,
+    await query(`INSERT INTO totp_credentials (user_id, secret, label) VALUES ($1, $2, $3)`, [
+      userId,
       u.totpSecret,
-      'Authenticator App'
-    );
+      'Authenticator App',
+    ]);
 
     seedOutput[u.username] = {
       password: u.password,
@@ -122,13 +121,14 @@ for (const u of USERS) {
 
   for (const e of ELECTIONS) {
     const salt = generateBlindSalt();
-    const info = db
-      .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
-      .run(e.department, e.title, e.description);
-    db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
-      info.lastInsertRowid,
-      salt
+    const { rows } = await query(
+      `INSERT INTO elections (department, title, description) VALUES ($1, $2, $3) RETURNING id`,
+      [e.department, e.title, e.description]
     );
+    await query(`INSERT INTO election_blind_salts (election_id, salt) VALUES ($1, $2)`, [
+      rows[0].id,
+      salt,
+    ]);
   }
 
   const outPath = new URL('../../data/.seed-output.json', import.meta.url).pathname;

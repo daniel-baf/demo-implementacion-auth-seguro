@@ -3,7 +3,7 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
-import { db } from '../../shared/db.js';
+import { query } from '../../shared/db.js';
 import { config } from '../../shared/config.js';
 import { verifySecret } from '../../shared/services/passwords.js';
 import { verifyPurposeToken, signPurposeToken, issueTokens } from '../services/jwt.js';
@@ -21,7 +21,8 @@ const FACE_WINDOW_MS = 60_000;
 export default async function loginRoutes(app) {
   app.post('/login', async (request, reply) => {
     const { username, password } = request.body || {};
-    const user = db.prepare(`SELECT * FROM users WHERE username = ?`).get(username || '');
+    const { rows } = await query(`SELECT * FROM users WHERE username = $1`, [username || '']);
+    const user = rows[0];
 
     if (!user || !verifySecret(String(password || ''), user.password_hash)) {
       return reply.code(401).send({ error: 'invalid credentials' });
@@ -34,7 +35,7 @@ export default async function loginRoutes(app) {
         .send({ error: 'MFA enrollment required', needsEnrollment: true, enrollToken });
     }
 
-    const availableMethods = getAvailableMfa(user.id);
+    const availableMethods = await getAvailableMfa(user.id);
     const mfaTicket = signPurposeToken(app, user.id, 'mfa', config.mfaTicketTtl);
     return { mfaTicket, availableMethods };
   });
@@ -44,9 +45,10 @@ export default async function loginRoutes(app) {
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
-    const credentials = db
-      .prepare(`SELECT * FROM totp_credentials WHERE user_id = ?`)
-      .all(payload.sub);
+    const { rows: credentials } = await query(
+      `SELECT * FROM totp_credentials WHERE user_id = $1`,
+      [payload.sub]
+    );
 
     let valid = false;
     for (const cred of credentials) {
@@ -60,8 +62,8 @@ export default async function loginRoutes(app) {
       return reply.code(401).send({ error: 'invalid TOTP code' });
     }
 
-    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
-    return issueTokens(app, user, request.headers['user-agent']);
+    const { rows: userRows } = await query(`SELECT * FROM users WHERE id = $1`, [payload.sub]);
+    return issueTokens(app, userRows[0], request.headers['user-agent']);
   });
 
   app.post('/login/webauthn-options', async (request, reply) => {
@@ -69,9 +71,10 @@ export default async function loginRoutes(app) {
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
-    const credentials = db
-      .prepare(`SELECT credential_id, transports FROM webauthn_credentials WHERE user_id = ?`)
-      .all(payload.sub);
+    const { rows: credentials } = await query(
+      `SELECT credential_id, transports FROM webauthn_credentials WHERE user_id = $1`,
+      [payload.sub]
+    );
 
     const options = await generateAuthenticationOptions({
       rpID: config.rpID,
@@ -81,7 +84,7 @@ export default async function loginRoutes(app) {
         transports: JSON.parse(c.transports || '[]'),
       })),
     });
-    saveChallenge(`mfa:${payload.sub}`, options.challenge, 120);
+    await saveChallenge(`mfa:${payload.sub}`, options.challenge, 120);
     return options;
   });
 
@@ -90,14 +93,16 @@ export default async function loginRoutes(app) {
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
-    const expectedChallenge = consumeChallenge(`mfa:${payload.sub}`);
+    const expectedChallenge = await consumeChallenge(`mfa:${payload.sub}`);
     if (!expectedChallenge) {
       return reply.code(400).send({ error: 'no pending challenge, request options first' });
     }
 
-    const stored = db
-      .prepare(`SELECT * FROM webauthn_credentials WHERE credential_id = ? AND user_id = ?`)
-      .get(response?.id, payload.sub);
+    const { rows: storedRows } = await query(
+      `SELECT * FROM webauthn_credentials WHERE credential_id = $1 AND user_id = $2`,
+      [response?.id, payload.sub]
+    );
+    const stored = storedRows[0];
     if (!stored) return reply.code(400).send({ error: 'unknown credential' });
 
     let verification;
@@ -122,13 +127,13 @@ export default async function loginRoutes(app) {
       return reply.code(401).send({ error: 'verification failed' });
     }
 
-    db.prepare(`UPDATE webauthn_credentials SET counter = ? WHERE id = ?`).run(
+    await query(`UPDATE webauthn_credentials SET counter = $1 WHERE id = $2`, [
       verification.authenticationInfo.newCounter,
-      stored.id
-    );
+      stored.id,
+    ]);
 
-    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
-    return issueTokens(app, user, request.headers['user-agent']);
+    const { rows: userRows } = await query(`SELECT * FROM users WHERE id = $1`, [payload.sub]);
+    return issueTokens(app, userRows[0], request.headers['user-agent']);
   });
 
   app.post('/login/face-options', async (request, reply) => {
@@ -137,7 +142,7 @@ export default async function loginRoutes(app) {
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
     const challenge = crypto.randomUUID();
-    saveChallenge(`face:${payload.sub}`, challenge, 120);
+    await saveChallenge(`face:${payload.sub}`, challenge, 120);
     return { challenge };
   });
 
@@ -146,7 +151,7 @@ export default async function loginRoutes(app) {
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
 
-    const expectedChallenge = consumeChallenge(`face:${payload.sub}`);
+    const expectedChallenge = await consumeChallenge(`face:${payload.sub}`);
     if (!expectedChallenge || expectedChallenge !== challenge) {
       return reply.code(400).send({ error: 'Reto invalido o expirado. Vuelve a escanear tu rostro.' });
     }
@@ -167,9 +172,10 @@ export default async function loginRoutes(app) {
       return reply.code(400).send({ error: 'El rostro enviado no es valido' });
     }
 
-    const credentials = db
-      .prepare(`SELECT descriptor FROM face_credentials WHERE user_id = ?`)
-      .all(payload.sub);
+    const { rows: credentials } = await query(
+      `SELECT descriptor FROM face_credentials WHERE user_id = $1`,
+      [payload.sub]
+    );
     if (credentials.length === 0) {
       return reply.code(401).send({ error: 'El usuario no tiene un rostro registrado' });
     }
@@ -186,7 +192,7 @@ export default async function loginRoutes(app) {
       return reply.code(401).send({ error: 'Rostro no reconocido' });
     }
 
-    const user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(payload.sub);
-    return issueTokens(app, user, request.headers['user-agent']);
+    const { rows: userRows } = await query(`SELECT * FROM users WHERE id = $1`, [payload.sub]);
+    return issueTokens(app, userRows[0], request.headers['user-agent']);
   });
 }

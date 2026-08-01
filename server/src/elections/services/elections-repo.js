@@ -1,4 +1,4 @@
-import { db } from '../../shared/db.js';
+import { query, withTransaction } from '../../shared/db.js';
 import { toElection, toAdminElection, toCandidate, toTallyEntry } from '../models/election.js';
 import { generateBlindSalt } from './voting.js';
 
@@ -8,108 +8,125 @@ import { generateBlindSalt } from './voting.js';
  */
 
 const TALLY_SQL = `
-  SELECT u.id, u.username, COUNT(v.id) as votes
+  SELECT u.id, u.username, COUNT(v.id)::int as votes
   FROM users u
-  LEFT JOIN votes v ON v.candidate_id = u.id AND v.election_id = ?
-  WHERE u.department = ? AND u.is_candidate = 1
+  LEFT JOIN votes v ON v.candidate_id = u.id AND v.election_id = $1
+  WHERE u.department = $2 AND u.is_candidate = 1
   GROUP BY u.id
   ORDER BY votes DESC`;
 
-export function listByDepartment(department) {
-  return db
-    .prepare(
-      `SELECT * FROM elections
-       WHERE department = ?
-       ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, created_at DESC`
-    )
-    .all(department)
-    .map(toElection);
+export async function listByDepartment(department) {
+  const { rows } = await query(
+    `SELECT * FROM elections
+     WHERE department = $1
+     ORDER BY CASE status WHEN 'active' THEN 0 ELSE 1 END, created_at DESC`,
+    [department]
+  );
+  return rows.map(toElection);
 }
 
 /** ABAC: an election is only reachable from inside its own department. */
-export function findInDepartment(id, department) {
-  const row = db
-    .prepare(`SELECT * FROM elections WHERE id = ? AND department = ?`)
-    .get(Number(id), department);
-  return row ? toElection(row) : null;
+export async function findInDepartment(id, department) {
+  const { rows } = await query(`SELECT * FROM elections WHERE id = $1 AND department = $2`, [
+    Number(id),
+    department,
+  ]);
+  return rows[0] ? toElection(rows[0]) : null;
 }
 
-export function countVotes(electionId) {
-  return db.prepare(`SELECT COUNT(*) as c FROM votes WHERE election_id = ?`).get(electionId).c;
+export async function countVotes(electionId) {
+  const { rows } = await query(`SELECT COUNT(*)::int as c FROM votes WHERE election_id = $1`, [
+    electionId,
+  ]);
+  return rows[0].c;
 }
 
-export function listCandidates(department) {
-  return db
-    .prepare(
-      `SELECT id, username, department FROM users
-       WHERE department = ? AND is_candidate = 1
-       ORDER BY username`
-    )
-    .all(department)
-    .map(toCandidate);
-}
-
-export function tally(electionId, department) {
-  return db.prepare(TALLY_SQL).all(electionId, department).map(toTallyEntry);
-}
-
-export function hasVoteWithProof(voterProof) {
-  return Boolean(db.prepare(`SELECT 1 FROM votes WHERE voter_proof = ?`).get(voterProof));
-}
-
-export function findCandidate(candidateId, department) {
-  return db
-    .prepare(`SELECT id FROM users WHERE id = ? AND department = ? AND is_candidate = 1`)
-    .get(Number(candidateId), department);
-}
-
-export function getBlindSalt(electionId) {
-  return db
-    .prepare(`SELECT salt FROM election_blind_salts WHERE election_id = ?`)
-    .get(electionId)?.salt;
-}
-
-export function insertVote({ electionId, voterProof, blindVoterId, candidateId }) {
-  db.prepare(
-    `INSERT INTO votes (election_id, voter_proof, blind_voter_id, candidate_id)
-     VALUES (?, ?, ?, ?)`
-  ).run(electionId, voterProof, blindVoterId, candidateId);
-}
-
-export function listAllForAdmin() {
-  return db
-    .prepare(
-      `SELECT e.*,
-              (SELECT COUNT(*) FROM votes v WHERE v.election_id = e.id) AS total_votes
-       FROM elections e
-       ORDER BY CASE e.status WHEN 'active' THEN 0 ELSE 1 END, e.created_at DESC`
-    )
-    .all()
-    .map(toAdminElection);
-}
-
-export function hasActiveElection(department) {
-  return Boolean(
-    db.prepare(`SELECT id FROM elections WHERE department = ? AND status = 'active'`).get(department)
+export async function listCandidates(department) {
+  const { rows } = await query(
+    `SELECT id, username, department FROM users
+     WHERE department = $1 AND is_candidate = 1
+     ORDER BY username`,
+    [department]
   );
+  return rows.map(toCandidate);
+}
+
+export async function tally(electionId, department) {
+  const { rows } = await query(TALLY_SQL, [electionId, department]);
+  return rows.map(toTallyEntry);
+}
+
+export async function hasVoteWithProof(voterProof) {
+  const { rows } = await query(`SELECT 1 FROM votes WHERE voter_proof = $1`, [voterProof]);
+  return Boolean(rows[0]);
+}
+
+export async function findCandidate(candidateId, department) {
+  const { rows } = await query(
+    `SELECT id FROM users WHERE id = $1 AND department = $2 AND is_candidate = 1`,
+    [Number(candidateId), department]
+  );
+  return rows[0];
+}
+
+export async function getBlindSalt(electionId) {
+  const { rows } = await query(`SELECT salt FROM election_blind_salts WHERE election_id = $1`, [
+    electionId,
+  ]);
+  return rows[0]?.salt;
+}
+
+export async function insertVote({ electionId, voterProof, blindVoterId, candidateId }) {
+  await query(
+    `INSERT INTO votes (election_id, voter_proof, blind_voter_id, candidate_id)
+     VALUES ($1, $2, $3, $4)`,
+    [electionId, voterProof, blindVoterId, candidateId]
+  );
+}
+
+export async function listAllForAdmin() {
+  const { rows } = await query(
+    `SELECT e.*,
+            (SELECT COUNT(*)::int FROM votes v WHERE v.election_id = e.id) AS total_votes
+     FROM elections e
+     ORDER BY CASE e.status WHEN 'active' THEN 0 ELSE 1 END, e.created_at DESC`
+  );
+  return rows.map(toAdminElection);
+}
+
+export async function hasActiveElection(department) {
+  const { rows } = await query(
+    `SELECT id FROM elections WHERE department = $1 AND status = 'active'`,
+    [department]
+  );
+  return Boolean(rows[0]);
 }
 
 /** Creates the election and its blind salt atomically — one without the other
  *  would leave an election nobody can vote in. */
-export const createElection = db.transaction(({ department, title, description }) => {
-  const info = db
-    .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
-    .run(department, title, description);
-  db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
-    info.lastInsertRowid,
-    generateBlindSalt()
-  );
-  return toElection(db.prepare(`SELECT * FROM elections WHERE id = ?`).get(info.lastInsertRowid));
-});
+export async function createElection({ department, title, description }) {
+  return withTransaction(async (client) => {
+    const { rows } = await client.query(
+      `INSERT INTO elections (department, title, description) VALUES ($1, $2, $3) RETURNING id`,
+      [department, title, description]
+    );
+    const electionId = rows[0].id;
+    await client.query(`INSERT INTO election_blind_salts (election_id, salt) VALUES ($1, $2)`, [
+      electionId,
+      generateBlindSalt(),
+    ]);
+    const { rows: electionRows } = await client.query(
+      `SELECT * FROM elections WHERE id = $1`,
+      [electionId]
+    );
+    return toElection(electionRows[0]);
+  });
+}
 
-export function closeElection(id) {
-  const result = db
-    .prepare(`UPDATE elections SET status = 'closed' WHERE id = ? AND status = 'active'`)
-    .run(Number(id));
-  return result.changes > 0;
+export async function closeElection(id) {
+  const result = await query(
+    `UPDATE elections SET status = 'closed' WHERE id = $1 AND status = 'active'`,
+    [Number(id)]
+  );
+  return result.rowCount > 0;
 }

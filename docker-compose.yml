@@ -1,10 +1,29 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-voto_seguro}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-voto_seguro}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+
   server:
     build: ./server
-    # Bind-mounted data dir: the SQLite file and the demo credentials file
-    # (.seed-output.json) live on the host for easy inspection and cleanup.
+    # Bind-mounted data dir: the demo credentials file (.seed-output.json) is
+    # the only thing left here for host inspection — the DB itself now lives
+    # in the `postgres` service's named volume.
     user: "1000:1000"
     environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-voto_seguro}
       JWT_SECRET: ${JWT_SECRET:-local-demo-secret-change-me}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-only-32-byte-key-change-in-prod}
       VOTE_SECRET: ${VOTE_SECRET:-dev-only-vote-hmac-secret}
@@ -17,6 +36,9 @@ services:
       - ./server/data:/app/data
     ports:
       - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -41,3 +63,6 @@ services:
     depends_on:
       server:
         condition: service_healthy
+
+volumes:
+  postgres-data:

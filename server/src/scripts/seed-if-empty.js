@@ -1,6 +1,7 @@
-import { db } from '../shared/db.js';
+import { query } from '../shared/db.js';
 
-const { c } = db.prepare('SELECT COUNT(*) AS c FROM users').get();
+const { rows } = await query('SELECT COUNT(*)::int AS c FROM users');
+const c = rows[0].c;
 
 if (c > 0) {
   console.log(`Database already initialized (${c} users) — skipping seed`);

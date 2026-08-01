@@ -1,10 +1,8 @@
-import { describe, test, before } from 'node:test';
+import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-
-process.env.DB_PATH = ':memory:';
+import { query, resetDb, closeDb } from '../helpers/db.js';
 
 const { buildApp } = await import('../../src/app.js');
-const { db } = await import('../../src/shared/db.js');
 const { createSession } = await import('../../src/auth/services/sessions.js');
 const { hashSecret } = await import('../../src/shared/services/passwords.js');
 
@@ -30,23 +28,26 @@ let app;
 let userToken;
 let adminToken;
 
-function makeUser(username, role) {
-  const { lastInsertRowid: id } = db
-    .prepare(
-      `INSERT INTO users (username, password_hash, role, department, security_question, security_answer_hash)
-       VALUES (?, ?, ?, 'general', 'q', 'a')`
-    )
-    .run(username, hashSecret('T3st#Passw0rd!'), role);
-  const { sid } = createSession(id, 'test-agent');
+async function makeUser(username, role) {
+  const { rows } = await query(
+    `INSERT INTO users (username, password_hash, role, department, security_question, security_answer_hash)
+     VALUES ($1, $2, $3, 'general', 'q', 'a') RETURNING id`,
+    [username, hashSecret('T3st#Passw0rd!'), role]
+  );
+  const id = rows[0].id;
+  const { sid } = await createSession(id, 'test-agent');
   return app.jwt.sign({ sub: id, username, role, department: 'general', sid });
 }
 
 before(async () => {
+  await resetDb();
   app = await buildApp({ logger: false });
   await app.ready();
-  userToken = makeUser('guard-voter', 'user');
-  adminToken = makeUser('guard-admin', 'admin');
+  userToken = await makeUser('guard-voter', 'user');
+  adminToken = await makeUser('guard-admin', 'admin');
 });
+
+after(closeDb);
 
 describe('every non-public route requires an access token', () => {
   for (const route of PROTECTED) {

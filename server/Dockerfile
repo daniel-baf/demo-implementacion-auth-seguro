@@ -1,24 +1,13 @@
-# --- deps stage: better-sqlite3 v13 ships no prebuilt binaries, so it must
-# be compiled (node-gyp needs python3/make/g++). Same glibc in both stages,
-# so the compiled .node binary is copied straight into the slim runtime.
-FROM node:22-slim AS deps
-
-WORKDIR /app
-
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends python3 make g++ \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY package*.json ./
-RUN npm ci --omit=dev
-
-# --- runtime stage ---
+# `pg` is pure JS with no native bindings, so no build toolchain (python3/
+# make/g++) is needed anymore — that stage existed only to compile
+# better-sqlite3 from source.
 FROM node:22-slim
 
 WORKDIR /app
 
-COPY --from=deps /app/node_modules ./node_modules
 COPY package*.json ./
+RUN npm ci --omit=dev
+
 COPY src ./src
 
 ENV PORT=3000 \

@@ -2,7 +2,7 @@ import { listTables, readTable, isInspectable } from '../services/db-inspector.j
 
 /** Mounted at /admin/db — guards come from the module entry point. */
 export default async function dbInspectorRoutes(app) {
-  app.get('/tables', async () => ({ tables: listTables() }));
+  app.get('/tables', async () => ({ tables: await listTables() }));
 
   app.get('/tables/:name', async (request, reply) => {
     if (!isInspectable(request.params.name)) {

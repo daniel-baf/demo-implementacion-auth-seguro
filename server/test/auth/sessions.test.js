@@ -1,10 +1,7 @@
-import { describe, test, before } from 'node:test';
+import { describe, test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { query, resetDb, closeDb } from '../helpers/db.js';
 
-// In-memory database for these tests — must be set BEFORE importing db.js
-process.env.DB_PATH = ':memory:';
-
-const { db } = await import('../../src/shared/db.js');
 const {
   createSession,
   isSessionActive,
@@ -14,59 +11,61 @@ const {
 } = await import('../../src/auth/services/sessions.js');
 const { hashSecret } = await import('../../src/shared/services/passwords.js');
 
-function makeUser(username) {
-  const result = db
-    .prepare(
-      `INSERT INTO users (username, password_hash, security_question, security_answer_hash)
-       VALUES (?, ?, 'q', 'a')`
-    )
-    .run(username, hashSecret('T3st#Passw0rd!'));
-  return result.lastInsertRowid;
+async function makeUser(username) {
+  const { rows } = await query(
+    `INSERT INTO users (username, password_hash, security_question, security_answer_hash)
+     VALUES ($1, $2, 'q', 'a') RETURNING id`,
+    [username, hashSecret('T3st#Passw0rd!')]
+  );
+  return rows[0].id;
 }
 
 describe('sessions: creation and revocation anchor', () => {
   let userId;
 
-  before(() => {
-    userId = makeUser('sessionuser');
+  before(async () => {
+    await resetDb();
+    userId = await makeUser('sessionuser');
   });
 
-  test('a fresh session is active', () => {
-    const { sid } = createSession(userId, 'test-agent');
-    assert.ok(isSessionActive(sid));
+  after(closeDb);
+
+  test('a fresh session is active', async () => {
+    const { sid } = await createSession(userId, 'test-agent');
+    assert.ok(await isSessionActive(sid));
   });
 
-  test('unknown sid is not active', () => {
-    assert.equal(isSessionActive('no-such-session'), false);
+  test('unknown sid is not active', async () => {
+    assert.equal(await isSessionActive('no-such-session'), false);
   });
 
-  test('refresh rotation issues a new token and kills the old one', () => {
-    const { refreshToken } = createSession(userId, 'agent');
-    const rotated = rotateSession(refreshToken);
+  test('refresh rotation issues a new token and kills the old one', async () => {
+    const { refreshToken } = await createSession(userId, 'agent');
+    const rotated = await rotateSession(refreshToken);
     assert.ok(rotated, 'first rotation succeeds');
     assert.notEqual(rotated.refreshToken, refreshToken);
 
     // Replay of the old refresh token must fail (rotation = single use)
-    assert.equal(rotateSession(refreshToken), null);
+    assert.equal(await rotateSession(refreshToken), null);
   });
 
-  test('rotating an unknown refresh token returns null', () => {
-    assert.equal(rotateSession('garbage-token'), null);
+  test('rotating an unknown refresh token returns null', async () => {
+    assert.equal(await rotateSession('garbage-token'), null);
   });
 
-  test('revoked session is immediately inactive and cannot rotate', () => {
-    const { sid, refreshToken } = createSession(userId, 'agent');
-    revokeSessionByRefresh(refreshToken);
-    assert.equal(isSessionActive(sid), false);
-    assert.equal(rotateSession(refreshToken), null);
+  test('revoked session is immediately inactive and cannot rotate', async () => {
+    const { sid, refreshToken } = await createSession(userId, 'agent');
+    await revokeSessionByRefresh(refreshToken);
+    assert.equal(await isSessionActive(sid), false);
+    assert.equal(await rotateSession(refreshToken), null);
   });
 
-  test('revokeAllUserSessions kills every active session of that user', () => {
-    const a = createSession(userId, 'agent-1');
-    const b = createSession(userId, 'agent-2');
-    const revoked = revokeAllUserSessions(userId);
+  test('revokeAllUserSessions kills every active session of that user', async () => {
+    const a = await createSession(userId, 'agent-1');
+    const b = await createSession(userId, 'agent-2');
+    const revoked = await revokeAllUserSessions(userId);
     assert.ok(revoked >= 2);
-    assert.equal(isSessionActive(a.sid), false);
-    assert.equal(isSessionActive(b.sid), false);
+    assert.equal(await isSessionActive(a.sid), false);
+    assert.equal(await isSessionActive(b.sid), false);
   });
 });

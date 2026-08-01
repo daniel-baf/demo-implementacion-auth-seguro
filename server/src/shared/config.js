@@ -38,8 +38,8 @@ export const config = {
   rpName: process.env.RP_NAME || 'Voto Seguro Demo',
   rpID: process.env.RP_ID || 'localhost',
   origin: (process.env.ORIGIN || 'http://localhost:5173').split(',').map((o) => o.trim()),
-  // Relative to this file: server/src/shared/ -> server/data/app.db
-  dbPath: process.env.DB_PATH || new URL('../../data/app.db', import.meta.url).pathname,
+  databaseUrl:
+    process.env.DATABASE_URL || 'postgres://postgres:postgres@localhost:5432/voto_seguro',
   encryptionKey: process.env.ENCRYPTION_KEY || 'dev-only-32-byte-key-change!!',
   voteSecret: process.env.VOTE_SECRET || 'dev-only-vote-hmac-secret',
   faceMatchThreshold: parseFaceThreshold(process.env.FACE_MATCH_THRESHOLD),

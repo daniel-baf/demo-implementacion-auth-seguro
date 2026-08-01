@@ -1,4 +1,4 @@
-import { db } from '../../shared/db.js';
+import { query } from '../../shared/db.js';
 import {
   hashSecret,
   checkPasswordPolicy,
@@ -30,13 +30,11 @@ export default async function registerRoutes(app) {
 
     let user;
     try {
-      const result = db
-        .prepare(
-          `INSERT INTO users (username, password_hash, department, security_question, security_answer_hash,
-                              phone_encrypted, email_encrypted, dpi_encrypted)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .run(
+      const { rows } = await query(
+        `INSERT INTO users (username, password_hash, department, security_question, security_answer_hash,
+                            phone_encrypted, email_encrypted, dpi_encrypted)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+        [
           username,
           hashSecret(password),
           normalizeDepartment(department),
@@ -44,11 +42,13 @@ export default async function registerRoutes(app) {
           hashSecret(normalizeSecurityAnswer(securityAnswer)),
           encryptField(phone.trim()),
           encryptField(email.trim().toLowerCase()),
-          encryptField(dpi.trim())
-        );
-      user = db.prepare(`SELECT * FROM users WHERE id = ?`).get(result.lastInsertRowid);
+          encryptField(dpi.trim()),
+        ]
+      );
+      const result = await query(`SELECT * FROM users WHERE id = $1`, [rows[0].id]);
+      user = result.rows[0];
     } catch (err) {
-      if (String(err.code).startsWith('SQLITE_CONSTRAINT')) {
+      if (err.code === '23505') {
         return reply.code(409).send({ error: 'username already taken' });
       }
       throw err;
