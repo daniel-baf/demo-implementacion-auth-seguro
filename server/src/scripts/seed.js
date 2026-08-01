@@ -1,4 +1,3 @@
-import { generateSecret } from 'otplib';
 import fs from 'node:fs';
 import { db } from '../shared/db.js';
 import { hashSecret, normalizeSecurityAnswer } from '../shared/services/passwords.js';
@@ -17,6 +16,7 @@ const USERS = [
     email: 'admin@votoseguro.gt',
     dpi: '1234567890101',
     isCandidate: false,
+    totpSecret: 'FBTJFQXXSQQKN3TLSDXRUUW47ONRLX2T',
   },
   {
     username: 'alice',
@@ -29,6 +29,7 @@ const USERS = [
     email: 'alice@votoseguro.gt',
     dpi: '2345678901202',
     isCandidate: true,
+    totpSecret: 'QSNBWH4OND6JWJQ6WGXIECO7VPZKH6LX',
   },
   {
     username: 'bob',
@@ -41,6 +42,7 @@ const USERS = [
     email: 'bob@votoseguro.gt',
     dpi: '3456789012303',
     isCandidate: true,
+    totpSecret: 'FHTBFCL4GHITSPICDS7DAM6UZTLO5RTI',
   },
   {
     username: 'carol',
@@ -53,6 +55,7 @@ const USERS = [
     email: 'carol@votoseguro.gt',
     dpi: '4567890123404',
     isCandidate: true,
+    totpSecret: 'AVUL7A5ASSLE23X3S3SDMNVWDNKMYKPK',
   },
 ];
 
@@ -85,8 +88,7 @@ export async function seed() {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
   );
 
-  for (const u of USERS) {
-    const totpSecret = generateSecret();
+for (const u of USERS) {
     insertUser.run(
       u.username,
       hashSecret(u.password),
@@ -103,7 +105,7 @@ export async function seed() {
     const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
     db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
       user.id,
-      totpSecret,
+      u.totpSecret,
       'Authenticator App'
     );
 
@@ -112,7 +114,7 @@ export async function seed() {
       department: u.department,
       role: u.role,
       isCandidate: u.isCandidate,
-      totpSecret,
+      totpSecret: u.totpSecret,
       securityQuestion: u.securityQuestion,
       securityAnswer: u.securityAnswer,
     };
