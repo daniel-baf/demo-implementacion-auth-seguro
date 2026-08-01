@@ -1,12 +1,33 @@
-import * as faceapi from '@vladmandic/face-api';
-
 const MODEL_URI = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
 
 // Vertical gap between the lip landmarks (in px on the analyzed frame) that
 // counts as "mouth open" for the liveness check.
 const MOUTH_OPEN_THRESHOLD_PX = 10;
 
+let faceapiPromise = null;
 let pending = null;
+
+/**
+ * face-api ships TensorFlow.js inside it (~1.3 MB minified). A static import
+ * here dragged all of it into the entry chunk, so every visitor downloaded and
+ * parsed tfjs just to reach the login form — and the installed PWA precached
+ * it on top. Importing it on demand keeps it in its own chunk, paid for only
+ * by the users who actually reach the face factor.
+ *
+ * This module is the only place that touches face-api; a static import
+ * anywhere else would silently undo the split.
+ */
+function getFaceApi() {
+  if (!faceapiPromise) {
+    faceapiPromise = import('@vladmandic/face-api').catch((err) => {
+      // Same reasoning as the model cache below: a flaky network must not
+      // leave a rejected promise memoized for the life of the tab.
+      faceapiPromise = null;
+      throw err;
+    });
+  }
+  return faceapiPromise;
+}
 
 /**
  * Loads the three nets face recognition needs, in parallel and only once per
@@ -15,15 +36,19 @@ let pending = null;
  */
 export function loadFaceModels() {
   if (!pending) {
-    pending = Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URI),
-      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URI),
-      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URI),
-    ]).catch((err) => {
-      // Do not cache a failure: a flaky network should not poison the tab.
-      pending = null;
-      throw err;
-    });
+    pending = getFaceApi()
+      .then((faceapi) =>
+        Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URI),
+          faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URI),
+          faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URI),
+        ])
+      )
+      .catch((err) => {
+        // Do not cache a failure: a flaky network should not poison the tab.
+        pending = null;
+        throw err;
+      });
   }
   return pending;
 }
@@ -33,6 +58,9 @@ export function loadFaceModels() {
  * Returns null when no face is in frame — that is a normal outcome, not an error.
  */
 export async function extractDescriptor(video) {
+  // Resolves instantly in practice: nothing calls this before loadFaceModels()
+  // has settled, so the module is already in memory.
+  const faceapi = await getFaceApi();
   const detection = await faceapi
     .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
     .withFaceLandmarks()
@@ -48,6 +76,7 @@ export async function extractDescriptor(video) {
  * is still closed, and 'passed' once the gap clears the threshold.
  */
 export async function checkLiveness(video) {
+  const faceapi = await getFaceApi();
   const detection = await faceapi
     .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
     .withFaceLandmarks();
