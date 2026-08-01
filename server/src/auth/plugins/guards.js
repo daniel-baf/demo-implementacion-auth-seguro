@@ -16,7 +16,7 @@ export default fp(async (app) => {
     if (request.user.purpose) {
       return reply.code(401).send({ error: 'token is not an access token' });
     }
-    if (!isSessionActive(request.user.sid)) {
+    if (!(await isSessionActive(request.user.sid))) {
       return reply.code(401).send({ error: 'session revoked or expired' });
     }
   });

@@ -3,8 +3,8 @@ import { toAccessTokenClaims } from '../models/user.js';
 import { createSession } from './sessions.js';
 
 /** Opens a session and returns the access/refresh pair for it. */
-export function issueTokens(app, user, userAgent) {
-  const { sid, refreshToken } = createSession(user.id, userAgent);
+export async function issueTokens(app, user, userAgent) {
+  const { sid, refreshToken } = await createSession(user.id, userAgent);
   const accessToken = app.jwt.sign(toAccessTokenClaims(user, sid), {
     expiresIn: config.accessTokenTtl,
   });

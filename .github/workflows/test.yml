@@ -9,6 +9,21 @@ jobs:
   unit-and-e2e:
     runs-on: ubuntu-latest
 
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: voto_seguro_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       JWT_SECRET: ci-test-secret-not-real
       RP_ID: localhost
@@ -16,6 +31,10 @@ jobs:
       # Face descriptors are encrypted at rest, so pin the key to keep the run
       # reproducible instead of relying on the dev fallback in shared/config.js.
       ENCRYPTION_KEY: ci-test-32-byte-key-not-real!!
+      # Same DB for pretest's migrate and the seed/start step below — the
+      # service only provisions one database, so point both at it.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/voto_seguro_test
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/voto_seguro_test
 
     steps:
       - uses: actions/checkout@v4
