@@ -33,6 +33,14 @@ export default function Login() {
     navigate('/elecciones');
   }
 
+  /** Drops back to the username/password screen, e.g. on rate-limit or cancel. */
+  function resetMfaState() {
+    setMfaTicket(null);
+    setAvailableMethods([]);
+    setSelectedMethod(null);
+    setPassword('');
+  }
+
   async function handlePasswordLogin(e) {
     e.preventDefault();
     setError('');
@@ -93,11 +101,9 @@ export default function Login() {
       if (optRes.status !== 200) throw new Error(optRes.data?.error || 'No se pudo iniciar verificacion facial');
 
       const { status, data } = await loginFaceVerify(mfaTicket, descriptor, optRes.data.challenge);
-      
+
       if (status === 429) {
-        setMfaTicket(null);
-        setSelectedMethod(null);
-        setPassword('');
+        resetMfaState();
         throw new Error(data?.error || 'Demasiados intentos. Por seguridad, vuelve a iniciar sesion.');
       }
 
@@ -182,7 +188,7 @@ export default function Login() {
                   {m.label} (Facial)
                 </Button>
               ))}
-              <Button variant="text" onClick={() => { setMfaTicket(null); setAvailableMethods([]); setSelectedMethod(null); setPassword(''); }}>
+              <Button variant="text" onClick={resetMfaState}>
                 Volver
               </Button>
             </Box>
@@ -215,7 +221,6 @@ export default function Login() {
               </Box>
               <FaceScanner
                 busy={busy}
-                actionLabel="Escanear rostro"
                 busyLabel="Validando..."
                 cancelLabel="Elegir otro metodo"
                 onCapture={handleFaceLogin}
