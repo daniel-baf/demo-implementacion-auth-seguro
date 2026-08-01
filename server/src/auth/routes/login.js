@@ -11,6 +11,7 @@ import { saveChallenge, consumeChallenge } from '../services/challenges.js';
 import { getAvailableMfa } from '../services/mfa.js';
 import { isValidDescriptor, bestDistance } from '../services/face.js';
 import { rateLimit } from '../../shared/helpers/rate-limit.js';
+import crypto from 'crypto';
 
 // A face is a shared secret the user cannot rotate, so brute-forcing the
 // descriptor space has to be expensive. Five tries a minute, per user.
@@ -130,10 +131,25 @@ export default async function loginRoutes(app) {
     return issueTokens(app, user, request.headers['user-agent']);
   });
 
-  app.post('/login/face-verify', async (request, reply) => {
-    const { ticket, descriptor } = request.body || {};
+  app.post('/login/face-options', async (request, reply) => {
+    const { ticket } = request.body || {};
     const payload = verifyPurposeToken(app, ticket, 'mfa');
     if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
+
+    const challenge = crypto.randomUUID();
+    saveChallenge(`face:${payload.sub}`, challenge, 120);
+    return { challenge };
+  });
+
+  app.post('/login/face-verify', async (request, reply) => {
+    const { ticket, descriptor, challenge } = request.body || {};
+    const payload = verifyPurposeToken(app, ticket, 'mfa');
+    if (!payload) return reply.code(401).send({ error: 'invalid or expired MFA ticket' });
+
+    const expectedChallenge = consumeChallenge(`face:${payload.sub}`);
+    if (!expectedChallenge || expectedChallenge !== challenge) {
+      return reply.code(400).send({ error: 'Reto invalido o expirado. Vuelve a escanear tu rostro.' });
+    }
 
     const limit = rateLimit({
       key: `face-verify:${payload.sub}`,
