@@ -61,73 +61,80 @@ const ELECTIONS = [
   { department: 'ingenieria', title: 'Lider Tecnico 2026', description: 'Votacion para lider tecnico del equipo.' },
 ];
 
-console.log('Seeding demo data (wiping existing rows)...');
+export async function seed() {
+  console.log('Seeding demo data (wiping existing rows)...');
 
-db.exec(`
-  DELETE FROM challenges;
-  DELETE FROM votes;
-  DELETE FROM election_blind_salts;
-  DELETE FROM elections;
-  DELETE FROM sessions;
-  DELETE FROM totp_credentials;
-  DELETE FROM webauthn_credentials;
-  DELETE FROM users;
-  DELETE FROM sqlite_sequence WHERE name IN ('users','elections','votes','totp_credentials','webauthn_credentials');
-`);
+  db.exec(`
+    DELETE FROM challenges;
+    DELETE FROM votes;
+    DELETE FROM election_blind_salts;
+    DELETE FROM elections;
+    DELETE FROM sessions;
+    DELETE FROM totp_credentials;
+    DELETE FROM webauthn_credentials;
+    DELETE FROM users;
+    DELETE FROM sqlite_sequence WHERE name IN ('users','elections','votes','totp_credentials','webauthn_credentials');
+  `);
 
-const seedOutput = {};
-const insertUser = db.prepare(
-  `INSERT INTO users (username, password_hash, role, department,
-                      security_question, security_answer_hash,
-                      phone_encrypted, email_encrypted, dpi_encrypted,
-                      is_candidate, mfa_enrolled_at)
-   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
-);
-
-for (const u of USERS) {
-  const totpSecret = generateSecret();
-  insertUser.run(
-    u.username,
-    hashSecret(u.password),
-    u.role,
-    u.department,
-    u.securityQuestion,
-    hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
-    encryptField(u.phone),
-    encryptField(u.email),
-    encryptField(u.dpi),
-    u.isCandidate ? 1 : 0
+  const seedOutput = {};
+  const insertUser = db.prepare(
+    `INSERT INTO users (username, password_hash, role, department,
+                        security_question, security_answer_hash,
+                        phone_encrypted, email_encrypted, dpi_encrypted,
+                        is_candidate, mfa_enrolled_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, unixepoch())`
   );
 
-  const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
-  db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
-    user.id,
-    totpSecret,
-    'Authenticator App'
-  );
+  for (const u of USERS) {
+    const totpSecret = generateSecret();
+    insertUser.run(
+      u.username,
+      hashSecret(u.password),
+      u.role,
+      u.department,
+      u.securityQuestion,
+      hashSecret(normalizeSecurityAnswer(u.securityAnswer)),
+      encryptField(u.phone),
+      encryptField(u.email),
+      encryptField(u.dpi),
+      u.isCandidate ? 1 : 0
+    );
 
-  seedOutput[u.username] = {
-    password: u.password,
-    department: u.department,
-    role: u.role,
-    isCandidate: u.isCandidate,
-    totpSecret,
-    securityQuestion: u.securityQuestion,
-    securityAnswer: u.securityAnswer,
-  };
+    const user = db.prepare(`SELECT id FROM users WHERE username = ?`).get(u.username);
+    db.prepare(`INSERT INTO totp_credentials (user_id, secret, label) VALUES (?, ?, ?)`).run(
+      user.id,
+      totpSecret,
+      'Authenticator App'
+    );
+
+    seedOutput[u.username] = {
+      password: u.password,
+      department: u.department,
+      role: u.role,
+      isCandidate: u.isCandidate,
+      totpSecret,
+      securityQuestion: u.securityQuestion,
+      securityAnswer: u.securityAnswer,
+    };
+  }
+
+  for (const e of ELECTIONS) {
+    const salt = generateBlindSalt();
+    const info = db
+      .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
+      .run(e.department, e.title, e.description);
+    db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
+      info.lastInsertRowid,
+      salt
+    );
+  }
+
+  const outPath = new URL('../../data/.seed-output.json', import.meta.url).pathname;
+  fs.writeFileSync(outPath, JSON.stringify(seedOutput, null, 2));
+  console.log(`Seed complete. Credentials written to ${outPath}`);
 }
 
-for (const e of ELECTIONS) {
-  const salt = generateBlindSalt();
-  const info = db
-    .prepare(`INSERT INTO elections (department, title, description) VALUES (?, ?, ?)`)
-    .run(e.department, e.title, e.description);
-  db.prepare(`INSERT INTO election_blind_salts (election_id, salt) VALUES (?, ?)`).run(
-    info.lastInsertRowid,
-    salt
-  );
+// Run directly via `npm run seed`
+if (process.argv[1] && process.argv[1].endsWith('seed.js')) {
+  seed().catch((err) => { console.error(err); process.exit(1); });
 }
-
-const outPath = new URL('../../data/.seed-output.json', import.meta.url).pathname;
-fs.writeFileSync(outPath, JSON.stringify(seedOutput, null, 2));
-console.log(`Seed complete. Credentials written to ${outPath}`);
