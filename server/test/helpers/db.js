@@ -1,7 +1,8 @@
 // Shared test bootstrap: points the app at a real Postgres instance instead
 // of the old `:memory:` better-sqlite3 fallback. Must be imported before any
-// module that imports `src/shared/db.js`, since the pool is created (and the
-// schema awaited) the first time that module is evaluated.
+// module that imports `src/shared/db.js`, since the pool is created the
+// first time that module is evaluated. Schema itself is applied separately
+// by the `pretest` npm script (migrations), not by this module.
 process.env.DATABASE_URL =
   process.env.TEST_DATABASE_URL ||
   process.env.DATABASE_URL ||

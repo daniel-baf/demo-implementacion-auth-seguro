@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { query } from '../shared/db.js';
 import { hashSecret, normalizeSecurityAnswer } from '../shared/services/passwords.js';
 import { encryptField } from '../shared/services/encryption.js';
@@ -132,6 +133,7 @@ export async function seed() {
   }
 
   const outPath = new URL('../../data/.seed-output.json', import.meta.url).pathname;
+  fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, JSON.stringify(seedOutput, null, 2));
   console.log(`Seed complete. Credentials written to ${outPath}`);
 }

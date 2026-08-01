@@ -9,6 +9,8 @@
     "seed": "node src/scripts/seed.js",
     "credentials": "node src/scripts/show-credentials.js",
     "code": "node src/scripts/totp-code.js",
+    "migrate": "node-pg-migrate up",
+    "pretest": "DATABASE_URL=${TEST_DATABASE_URL:-postgres://postgres:postgres@localhost:5432/voto_seguro_test} npm run migrate",
     "test": "node --test --test-concurrency=1 'test/**/*.test.js'"
   },
   "dependencies": {
@@ -17,6 +19,7 @@
     "@simplewebauthn/server": "^13.3.2",
     "fastify": "^5.10.0",
     "fastify-plugin": "^6.0.0",
+    "node-pg-migrate": "^9.0.0",
     "otplib": "^13.4.1",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4"

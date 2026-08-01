@@ -9,11 +9,12 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 
 COPY src ./src
+COPY migrations ./migrations
 
 ENV PORT=3000 \
     HOST=0.0.0.0
 
 EXPOSE 3000
 
-# Seed demo data on first boot of the volume, then start the API.
-CMD ["sh", "-c", "node src/scripts/seed-if-empty.js && node src/index.js"]
+# Apply pending schema migrations, seed demo data on an empty database, then start the API.
+CMD ["sh", "-c", "npm run migrate && node src/scripts/seed-if-empty.js && node src/index.js"]
