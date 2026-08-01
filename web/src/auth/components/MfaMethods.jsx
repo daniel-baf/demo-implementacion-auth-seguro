@@ -38,13 +38,12 @@ export default function MfaTab({ methods, totpEnroll, totpCode, totpLabel, faceM
           <CardContent sx={{ p: 3 }}>
             <Typography fontWeight={700} gutterBottom>Escanea tu rostro</Typography>
             <Alert severity="warning" sx={{ mb: 2 }}>
-              Factor de demostracion: no hay deteccion de vida. El navegador envia
-              un vector que el servidor compara, asi que funciona como un secreto
-              compartido, no como biometria real.
+              Factor de demostracion: la deteccion de vida solo comprueba que abras
+              la boca frente a la camara, y el servidor aun no ata ese gesto a un
+              reto especifico, asi que no sustituye a biometria real de produccion.
             </Alert>
             <FaceScanner
               busy={faceBusy}
-              actionLabel="Escanear y guardar rostro"
               busyLabel="Registrando..."
               cancelLabel="Cancelar"
               onCapture={onCaptureFace}

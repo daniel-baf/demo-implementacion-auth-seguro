@@ -1,6 +1,10 @@
 import * as faceapi from '@vladmandic/face-api';
 
-const MODEL_URI = '/models';
+const MODEL_URI = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+
+// Vertical gap between the lip landmarks (in px on the analyzed frame) that
+// counts as "mouth open" for the liveness check.
+const MOUTH_OPEN_THRESHOLD_PX = 10;
 
 let pending = null;
 
@@ -35,6 +39,24 @@ export async function extractDescriptor(video) {
     .withFaceDescriptor();
 
   return detection ? Array.from(detection.descriptor) : null;
+}
+
+/**
+ * Anti-spoofing signal for the login flow: asks the user to open their mouth
+ * so a static photo of a face cannot pass as a live one. Returns 'no-face'
+ * while nothing is in frame, 'waiting' once a face is detected but the mouth
+ * is still closed, and 'passed' once the gap clears the threshold.
+ */
+export async function checkLiveness(video) {
+  const detection = await faceapi
+    .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+    .withFaceLandmarks();
+
+  if (!detection) return 'no-face';
+
+  const mouth = detection.landmarks.getMouth();
+  const gap = Math.abs(mouth[14].y - mouth[18].y);
+  return gap > MOUTH_OPEN_THRESHOLD_PX ? 'passed' : 'waiting';
 }
 
 /** Turns a getUserMedia rejection into something the user can act on. */

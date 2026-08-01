@@ -119,7 +119,6 @@ export default function Enroll() {
               <Typography fontWeight={700}>Algo que ERES: escanea tu rostro</Typography>
               <FaceScanner
                 busy={busy}
-                actionLabel="Escanear y guardar rostro"
                 busyLabel="Registrando..."
                 cancelLabel="Volver"
                 onCapture={enrollFaceDescriptor}

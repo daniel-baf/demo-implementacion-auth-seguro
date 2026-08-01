@@ -16,10 +16,13 @@ export const loginWebAuthnOptions = (ticket) =>
 export const loginWebAuthnVerify = (ticket, response) =>
   apiFetch('/auth/login/webauthn-verify', { method: 'POST', body: { ticket, response }, auth: false });
 
-export const loginFaceVerify = (ticket, descriptor) =>
+export const loginFaceOptions = (ticket) =>
+  apiFetch('/auth/login/face-options', { method: 'POST', body: { ticket }, auth: false });
+
+export const loginFaceVerify = (ticket, descriptor, challenge) =>
   apiFetch('/auth/login/face-verify', {
     method: 'POST',
-    body: { ticket, descriptor },
+    body: { ticket, descriptor, challenge },
     auth: false,
   });
 

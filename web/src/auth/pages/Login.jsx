@@ -7,6 +7,7 @@ import {
   loginWithTotp,
   loginWebAuthnOptions,
   loginWebAuthnVerify,
+  loginFaceOptions,
   loginFaceVerify,
   fetchMe,
 } from '../services/auth-api.js';
@@ -30,6 +31,14 @@ export default function Login() {
     saveTokens(data);
     await fetchMe();
     navigate('/elecciones');
+  }
+
+  /** Drops back to the username/password screen, e.g. on rate-limit or cancel. */
+  function resetMfaState() {
+    setMfaTicket(null);
+    setAvailableMethods([]);
+    setSelectedMethod(null);
+    setPassword('');
   }
 
   async function handlePasswordLogin(e) {
@@ -88,7 +97,16 @@ export default function Login() {
     setError('');
     setBusy(true);
     try {
-      const { status, data } = await loginFaceVerify(mfaTicket, descriptor);
+      const optRes = await loginFaceOptions(mfaTicket);
+      if (optRes.status !== 200) throw new Error(optRes.data?.error || 'No se pudo iniciar verificacion facial');
+
+      const { status, data } = await loginFaceVerify(mfaTicket, descriptor, optRes.data.challenge);
+
+      if (status === 429) {
+        resetMfaState();
+        throw new Error(data?.error || 'Demasiados intentos. Por seguridad, vuelve a iniciar sesion.');
+      }
+
       if (status !== 200) throw new Error(data?.error || 'Rostro no reconocido');
       finishLogin(data);
     } catch (err) {
@@ -170,7 +188,7 @@ export default function Login() {
                   {m.label} (Facial)
                 </Button>
               ))}
-              <Button variant="text" onClick={() => { setMfaTicket(null); setAvailableMethods([]); setSelectedMethod(null); }}>
+              <Button variant="text" onClick={resetMfaState}>
                 Volver
               </Button>
             </Box>
@@ -203,7 +221,6 @@ export default function Login() {
               </Box>
               <FaceScanner
                 busy={busy}
-                actionLabel="Escanear rostro"
                 busyLabel="Validando..."
                 cancelLabel="Elegir otro metodo"
                 onCapture={handleFaceLogin}
