@@ -4,6 +4,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { Alert, Box, Button, Card, CardContent, TextField, Typography } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
 import FaceScanner from '../components/FaceScanner.jsx';
+import AuthLayout from '../../shared/components/AuthLayout.jsx';
 import {
   enrollTotpStart,
   enrollTotpVerify,
@@ -85,7 +86,7 @@ export default function Enroll() {
   if (!enrollToken) return null;
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: { xs: 1.5, sm: 2 } }}>
+    <AuthLayout>
       <Card sx={{ maxWidth: 520, width: '100%', backgroundColor: pastel.pink }}>
         <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
           <Typography variant="h3" sx={{ fontSize: { xs: '1.8rem', sm: '2.2rem' } }} gutterBottom>Activa tu MFA</Typography>
@@ -147,6 +148,6 @@ export default function Enroll() {
           )}
         </CardContent>
       </Card>
-    </Box>
+    </AuthLayout>
   );
 }

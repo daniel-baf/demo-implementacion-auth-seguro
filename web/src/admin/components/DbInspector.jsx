@@ -16,15 +16,24 @@ import { pastel } from '../../shared/theme.js';
 export default function DbInspector({ tables, selectedTable, tableData, onReload, onInspect }) {
   return (
     <Card sx={{ backgroundColor: pastel.lavender, mt: 4 }}>
-      <CardContent sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+      <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: { xs: 'stretch', sm: 'center' },
+            gap: 1.5,
+            flexWrap: 'wrap',
+            mb: 2,
+          }}
+        >
           <Typography variant="h5">DB Inspector</Typography>
           <Button onClick={onReload} sx={{ backgroundColor: pastel.white }}>
             Recargar
           </Button>
         </Box>
         <Typography variant="body2" sx={{ mb: 2, fontWeight: 500 }}>
-          Vista raw de SQLite. Los campos encriptados (phone, email, dpi) se muestran como texto cifrado.
+          Vista raw de PostgreSQL. Los campos encriptados (phone, email, dpi) se muestran como texto cifrado.
           Los hashes y secrets son visibles para la demo.
         </Typography>
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 3 }}>
@@ -41,7 +50,26 @@ export default function DbInspector({ tables, selectedTable, tableData, onReload
           ))}
         </Box>
         {tableData && (
-          <Box sx={{ overflowX: 'auto' }}>
+          <>
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: { xs: 'block', sm: 'none' }, mb: 1 }}
+            >
+              Desliza la tabla horizontalmente para ver todas las columnas.
+            </Typography>
+            <Box
+              sx={{
+                // Columns are whatever the table happens to have, so unlike the
+                // other admin tables this one cannot be reshaped into cards —
+                // panning is the honest answer. The hint above says so, since a
+                // scroller with no visible edge reads as a truncated table.
+                overflowX: 'auto',
+                WebkitOverflowScrolling: 'touch',
+                mx: { xs: -2, sm: 0 },
+                px: { xs: 2, sm: 0 },
+              }}
+            >
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -89,7 +117,8 @@ export default function DbInspector({ tables, selectedTable, tableData, onReload
                 Tabla vacia
               </Typography>
             )}
-          </Box>
+            </Box>
+          </>
         )}
       </CardContent>
     </Card>

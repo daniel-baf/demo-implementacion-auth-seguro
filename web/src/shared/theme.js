@@ -142,6 +142,10 @@ export function createAppTheme(mode = 'light') {
                     color: t.ink,
                   },
             '&:active': { boxShadow: 'none' },
+            // 8px of vertical padding leaves a ~34px button — fine for a
+            // cursor, under the ~44px a fingertip needs. Scoped to coarse
+            // pointers so desktop density is untouched.
+            '@media (pointer: coarse)': { minHeight: 44 },
             '&.Mui-disabled': {
               border: `1px solid ${t.mode === 'dark' ? '#353C47' : '#E1DDD3'}`,
               color: t.text.disabled,
@@ -229,6 +233,19 @@ export function createAppTheme(mode = 'light') {
             fontWeight: 500,
             height: 28,
             boxShadow: 'none',
+          },
+          // Only the interactive ones grow: a 28px chip is a fine *label*, but
+          // the DB Inspector's table pickers are buttons wearing a chip and
+          // need a real tap target.
+          clickable: {
+            '@media (pointer: coarse)': { height: 36 },
+          },
+        },
+      },
+      MuiIconButton: {
+        styleOverrides: {
+          root: {
+            '@media (pointer: coarse)': { minWidth: 44, minHeight: 44 },
           },
         },
       },

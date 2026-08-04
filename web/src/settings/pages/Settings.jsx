@@ -52,7 +52,8 @@ export default function Settings() {
 
   return (
     <AppShell>
-      <Container maxWidth="md" sx={{ py: { xs: 1, sm: 2 } }}>
+      {/* See the note in Admin.jsx — AppShell owns the horizontal padding. */}
+      <Container maxWidth="md" disableGutters sx={{ py: { xs: 1, sm: 2 } }}>
         <Typography variant="h3" gutterBottom>
           Ajustes
         </Typography>

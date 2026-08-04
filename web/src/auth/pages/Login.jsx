@@ -14,6 +14,7 @@ import {
 import { saveTokens } from '../../shared/api/session.js';
 import { pastel } from '../../shared/theme.js';
 import FaceScanner from '../components/FaceScanner.jsx';
+import AuthLayout from '../../shared/components/AuthLayout.jsx';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -121,7 +122,7 @@ export default function Login() {
   const faceMethods = availableMethods.filter((m) => m.type === 'face');
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: { xs: 1.5, sm: 2 } }}>
+    <AuthLayout>
       <Card sx={{ maxWidth: 520, width: '100%', backgroundColor: pastel.peach }}>
         <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
           <Typography variant="h3" sx={{ fontSize: { xs: '1.8rem', sm: '2.2rem' } }} gutterBottom>
@@ -253,6 +254,6 @@ export default function Login() {
           </Box>
         </CardContent>
       </Card>
-    </Box>
+    </AuthLayout>
   );
 }

@@ -20,6 +20,11 @@ import { getUser, logout } from '../api/session.js';
 import { useColorMode } from '../theme-mode.jsx';
 
 const RAIL_WIDTH = 64;
+const BOTTOM_NAV_HEIGHT = 56;
+
+// The bar sits on the home indicator on a gesture-nav phone, so it carries the
+// inset as extra padding and the page reserves the same amount underneath.
+const BOTTOM_NAV_INSET = `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom, 0px))`;
 
 export default function AppShell({ children }) {
   const navigate = useNavigate();
@@ -27,13 +32,37 @@ export default function AppShell({ children }) {
   const user = getUser();
   const { mode, toggleMode } = useColorMode();
 
+  // `shortLabel` is what the bottom bar renders. An admin sees five actions
+  // there, which is ~72px of width each on a 360px phone — "Panel admin" wraps
+  // and shoves the row out of alignment, so the bar gets its own terser copy
+  // while the rail tooltips keep the full wording.
   const items = useMemo(
     () => [
-      { id: 'elections', label: 'Elecciones', path: '/elecciones', icon: BallotOutlinedIcon },
+      {
+        id: 'elections',
+        label: 'Elecciones',
+        shortLabel: 'Votar',
+        path: '/elecciones',
+        icon: BallotOutlinedIcon,
+      },
       ...(user?.role === 'admin'
-        ? [{ id: 'admin', label: 'Panel admin', path: '/admin', icon: AdminPanelSettingsOutlinedIcon }]
+        ? [
+            {
+              id: 'admin',
+              label: 'Panel admin',
+              shortLabel: 'Admin',
+              path: '/admin',
+              icon: AdminPanelSettingsOutlinedIcon,
+            },
+          ]
         : []),
-      { id: 'settings', label: 'Ajustes', path: '/ajustes', icon: TuneOutlinedIcon },
+      {
+        id: 'settings',
+        label: 'Ajustes',
+        shortLabel: 'Ajustes',
+        path: '/ajustes',
+        icon: TuneOutlinedIcon,
+      },
     ],
     [user?.role]
   );
@@ -54,7 +83,10 @@ export default function AppShell({ children }) {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', bgcolor: 'background.default', display: 'flex' }}>
+    // 100dvh, not 100vh: on mobile Safari/Chrome 100vh is the viewport with the
+    // URL bar *hidden*, so the layout is taller than the screen on load and the
+    // page starts life scrollable by the height of that bar.
+    <Box sx={{ minHeight: '100dvh', bgcolor: 'background.default', display: 'flex' }}>
       <Drawer
         variant="permanent"
         sx={{
@@ -127,9 +159,17 @@ export default function AppShell({ children }) {
         component="main"
         sx={{
           flex: 1,
-          p: { xs: 2, sm: 2, md: 3 },
-          pb: { xs: 7, sm: 2, md: 3 },
+          // minWidth: 0 lets this flex child actually shrink; without it a wide
+          // child (the admin tables) forces the whole shell to overflow
+          // sideways instead of scrolling inside its own container.
+          minWidth: 0,
           maxWidth: '100%',
+          p: { xs: 2, sm: 2, md: 3 },
+          pl: { xs: 'calc(16px + env(safe-area-inset-left, 0px))', sm: 2, md: 3 },
+          pr: { xs: 'calc(16px + env(safe-area-inset-right, 0px))', sm: 2, md: 3 },
+          // Clears the fixed bottom bar plus the home indicator, so the last
+          // row of content is reachable rather than parked underneath it.
+          pb: { xs: `calc(${BOTTOM_NAV_INSET} + 16px)`, sm: 2, md: 3 },
         }}
       >
         {children}
@@ -157,6 +197,25 @@ export default function AppShell({ children }) {
           left: 0,
           right: 0,
           zIndex: (t) => t.zIndex.appBar,
+          // Grows past the default 56px by the inset so the row of icons stays
+          // above the home indicator instead of being swiped through.
+          height: 'auto',
+          minHeight: BOTTOM_NAV_HEIGHT,
+          pb: 'env(safe-area-inset-bottom, 0px)',
+          '& .MuiBottomNavigationAction-root': {
+            // Five actions on a 360px screen leave ~72px each. The defaults
+            // (80px min-width, 12px labels) overflow that and the row drifts
+            // off-centre; these let every action shrink evenly instead.
+            minWidth: 0,
+            px: 0.5,
+            py: 1,
+          },
+          '& .MuiBottomNavigationAction-label': {
+            fontSize: '0.6875rem',
+            lineHeight: 1.25,
+            whiteSpace: 'nowrap',
+            '&.Mui-selected': { fontSize: '0.6875rem' },
+          },
         }}
       >
         {items.map((item) => {
@@ -165,7 +224,7 @@ export default function AppShell({ children }) {
             <BottomNavigationAction
               key={item.id}
               value={item.id}
-              label={item.label}
+              label={item.shortLabel}
               icon={<Icon fontSize="small" />}
             />
           );
