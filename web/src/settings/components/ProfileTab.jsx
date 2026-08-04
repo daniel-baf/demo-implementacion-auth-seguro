@@ -20,7 +20,7 @@ export default function ProfileTab({ profile, editMode, form, onEdit, onSave, on
             <Chip size="small" label={profile.isCandidate ? 'SI' : 'NO'}
               sx={{ width: 'fit-content', backgroundColor: profile.isCandidate ? pastel.lime : pastel.white }} />
           </Box>
-          <Button variant="contained" color="success" sx={{ mt: 2, width: 'fit-content' }} onClick={onEdit}>Editar datos</Button>
+          <Button variant="contained" color="success" sx={{ mt: 2, width: { xs: '100%', sm: 'fit-content' } }} onClick={onEdit}>Editar datos</Button>
         </Box>
       ) : (
         <Box component="form" onSubmit={onSave} sx={{ display: 'grid', gap: 2 }}>
@@ -28,7 +28,7 @@ export default function ProfileTab({ profile, editMode, form, onEdit, onSave, on
           <TextField label="Nuevo telefono" value={form.phone} onChange={(e) => onChange({ ...form, phone: e.target.value })} placeholder="502-5555-1234" />
           <TextField label="Nuevo correo" value={form.email} onChange={(e) => onChange({ ...form, email: e.target.value })} placeholder="tu@correo.gt" />
           <TextField label="Nuevo DPI" value={form.dpi} onChange={(e) => onChange({ ...form, dpi: e.target.value })} placeholder="1234567890101" inputProps={{ maxLength: 13 }} />
-          <Box sx={{ display: 'flex', gap: 1 }}>
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             <Button type="submit" variant="contained" color="success">Guardar</Button>
             <Button onClick={onCancel} sx={{ backgroundColor: pastel.white }}>Cancelar</Button>
           </Box>

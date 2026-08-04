@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Container, Typography } from '@mui/material';
 import * as adminApi from '../services/admin-api.js';
-import TopBar from '../../shared/components/TopBar.jsx';
+import AppShell from '../../shared/components/AppShell.jsx';
 import UsersTable from '../components/UsersTable.jsx';
 import SessionsTable from '../components/SessionsTable.jsx';
 import ElectionsPanel from '../components/ElectionsPanel.jsx';
@@ -108,9 +108,8 @@ export default function Admin() {
   }
 
   return (
-    <>
-      <TopBar />
-      <Container maxWidth="lg" sx={{ py: 4 }}>
+    <AppShell>
+      <Container maxWidth="lg" sx={{ py: 1 }}>
         <Typography variant="h3" gutterBottom>
           Panel admin
         </Typography>
@@ -157,6 +156,6 @@ export default function Admin() {
           onSubmit={createElection}
         />
       </Container>
-    </>
+    </AppShell>
   );
 }

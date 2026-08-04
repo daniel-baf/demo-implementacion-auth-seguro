@@ -85,10 +85,10 @@ export default function Enroll() {
   if (!enrollToken) return null;
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
+    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: { xs: 1.5, sm: 2 } }}>
       <Card sx={{ maxWidth: 520, width: '100%', backgroundColor: pastel.pink }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography variant="h3" gutterBottom>Activa tu MFA</Typography>
+        <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
+          <Typography variant="h3" sx={{ fontSize: { xs: '1.8rem', sm: '2.2rem' } }} gutterBottom>Activa tu MFA</Typography>
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
           {mode === 'done' ? (
@@ -103,7 +103,7 @@ export default function Enroll() {
               <Typography fontWeight={700}>Escanea este QR con tu app autenticadora</Typography>
               {totp?.qrDataUrl && (
                 <Box component="img" src={totp.qrDataUrl} alt="QR TOTP"
-                  sx={{ width: 220, height: 220, justifySelf: 'center', border: '3px solid #0D0D0D', borderRadius: 2, backgroundColor: '#fff' }} />
+                  sx={{ width: { xs: 180, sm: 220 }, height: { xs: 180, sm: 220 }, justifySelf: 'center', border: '1px solid #CBD5E1', borderRadius: 2, backgroundColor: '#fff' }} />
               )}
               <Typography variant="body2" sx={{ wordBreak: 'break-all', textAlign: 'center' }}>
                 Secreto manual: <strong>{totp?.secret}</strong>

@@ -10,7 +10,7 @@ export default function ResultsBar({ candidate, votes, total, color }) {
         <Typography fontWeight={700}>{votes} voto{votes !== 1 ? 's' : ''} ({pct}%)</Typography>
       </Box>
       <LinearProgress variant="determinate" value={pct}
-        sx={{ height: 20, borderRadius: 10, border: '3px solid #0D0D0D', backgroundColor: pastel.white,
+        sx={{ height: 20, borderRadius: 10, border: '1px solid', borderColor: 'divider', backgroundColor: pastel.white,
           '& .MuiLinearProgress-bar': { backgroundColor: color, borderRadius: 10 } }} />
     </Box>
   );
