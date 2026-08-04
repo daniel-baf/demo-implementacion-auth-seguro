@@ -24,6 +24,8 @@ export default function FaceScanner({
   busy = false,
 }) {
   const videoRef = useRef(null);
+  const frameSize = 'min(72vw, 260px)';
+  const ringSize = 'min(76vw, 276px)';
   const [status, setStatus] = useState('loading-models');
   const [liveness, setLiveness] = useState('no-face');
 
@@ -146,10 +148,10 @@ export default function FaceScanner({
 
   return (
     <Box sx={{ display: 'grid', gap: 2, placeItems: 'center', width: '100%' }}>
-      <Box sx={{ position: 'relative', width: 276, height: 276, display: 'grid', placeItems: 'center' }}>
+      <Box sx={{ position: 'relative', width: ringSize, height: ringSize, display: 'grid', placeItems: 'center' }}>
         {checkingLiveness && (
           <CircularProgress
-            size={276}
+            size={ringSize}
             thickness={2}
             sx={{ position: 'absolute', color: 'warning.main' }}
           />
@@ -161,8 +163,8 @@ export default function FaceScanner({
           muted
           playsInline
           sx={{
-            width: 260,
-            height: 260,
+            width: frameSize,
+            height: frameSize,
             objectFit: 'cover',
             borderRadius: '50%',
             border: liveness === 'passed' ? '4px solid #4caf50' : '3px solid #0D0D0D',
@@ -174,8 +176,8 @@ export default function FaceScanner({
           <Box
             sx={{
               position: 'absolute',
-              width: 260,
-              height: 260,
+              width: frameSize,
+              height: frameSize,
               display: 'grid',
               placeItems: 'center',
               borderRadius: '50%',

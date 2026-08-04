@@ -121,10 +121,10 @@ export default function Login() {
   const faceMethods = availableMethods.filter((m) => m.type === 'face');
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: 2 }}>
+    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: { xs: 1.5, sm: 2 } }}>
       <Card sx={{ maxWidth: 520, width: '100%', backgroundColor: pastel.peach }}>
-        <CardContent sx={{ p: 4 }}>
-          <Typography variant="h3" gutterBottom>
+        <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
+          <Typography variant="h3" sx={{ fontSize: { xs: '1.8rem', sm: '2.2rem' } }} gutterBottom>
             Voto Seguro
           </Typography>
           <Typography variant="body1" sx={{ mb: 3, fontWeight: 500 }}>
@@ -243,7 +243,7 @@ export default function Login() {
             </Box>
           )}
 
-          <Box sx={{ mt: 3, display: 'flex', justifyContent: 'space-between' }}>
+          <Box sx={{ mt: 3, display: 'flex', justifyContent: 'space-between', gap: 2, flexWrap: 'wrap' }}>
             <Link component={RouterLink} to="/registro" fontWeight={700} color="inherit">
               Crear cuenta
             </Link>
