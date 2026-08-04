@@ -12,16 +12,30 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon-32x32.png', 'apple-touch-icon.png', 'icon.svg'],
       manifest: {
+        // Pinned so the install identity survives a future change to
+        // start_url; without it the browser derives the id from start_url and
+        // an already-installed app would be orphaned as a second entry.
+        id: '/',
         name: 'Voto Seguro — RBAC + ABAC + MFA',
         short_name: 'Voto Seguro',
         description:
           'Demo de votaciones con RBAC, ABAC, MFA (TOTP, passkeys, rostro) y revocación de sesiones en vivo.',
         lang: 'es',
+        dir: 'ltr',
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#A694F7',
-        theme_color: '#0D0D0D',
+        // Falls back left-to-right, so a browser without window-controls-overlay
+        // still lands on plain standalone rather than a full browser tab.
+        display_override: ['standalone', 'minimal-ui'],
+        // The whole app is a single column that tops out around 900px; letting
+        // a phone rotate into landscape only shrinks the usable height.
+        orientation: 'portrait',
+        categories: ['productivity', 'government'],
+        // Both mirror `background.default` in src/shared/theme.js — the splash
+        // screen would otherwise flash a colour the app never uses.
+        background_color: '#F6F4EF',
+        theme_color: '#F6F4EF',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png' },

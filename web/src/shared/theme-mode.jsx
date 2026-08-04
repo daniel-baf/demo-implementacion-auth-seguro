@@ -1,6 +1,10 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 
 const STORAGE_KEY = 'ui-color-mode';
+
+// Must match `background.default` in theme.js and the two <meta name="theme-color">
+// tags in index.html, which cover the window before React mounts.
+const SYSTEM_UI_COLOR = { light: '#F6F4EF', dark: '#171A1F' };
 
 const ColorModeContext = createContext(null);
 
@@ -13,8 +17,38 @@ function getInitialMode() {
   return 'light';
 }
 
+/**
+ * Repoints the browser/OS chrome at the active mode.
+ *
+ * index.html ships two media-scoped tags so the first paint is already right;
+ * those keep answering the *system* preference, which stops matching as soon
+ * as the user overrides it with the in-app toggle. Dropping them and writing a
+ * single unscoped tag hands that decision back to the app. It matters most in
+ * standalone mode, where this colour is the status bar itself.
+ */
+function applySystemUiColor(mode) {
+  document
+    .querySelectorAll('meta[name="theme-color"][media]')
+    .forEach((tag) => tag.remove());
+
+  let tag = document.querySelector('meta[name="theme-color"]:not([media])');
+  if (!tag) {
+    tag = document.createElement('meta');
+    tag.name = 'theme-color';
+    document.head.appendChild(tag);
+  }
+  tag.setAttribute('content', SYSTEM_UI_COLOR[mode]);
+  // Drives the UA-rendered scrollbars and form controls, so a dark app does
+  // not get a bright white scrollbar down its edge.
+  document.documentElement.style.colorScheme = mode;
+}
+
 export function ColorModeProvider({ children }) {
   const [mode, setMode] = useState(getInitialMode);
+
+  useEffect(() => {
+    applySystemUiColor(mode);
+  }, [mode]);
 
   const value = useMemo(
     () => ({
