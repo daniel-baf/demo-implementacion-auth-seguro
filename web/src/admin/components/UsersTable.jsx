@@ -9,6 +9,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableContainer,
   Typography,
 } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
@@ -17,13 +18,14 @@ export default function UsersTable({ users, onReload, onToggleCandidate, onRevok
   return (
     <Card sx={{ backgroundColor: pastel.cream, mb: 4 }}>
       <CardContent sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
           <Typography variant="h5">Usuarios y candidatos</Typography>
           <Button onClick={onReload} sx={{ backgroundColor: pastel.white }}>
             Recargar
           </Button>
         </Box>
-        <Table>
+        <TableContainer sx={{ overflowX: 'auto' }}>
+        <Table sx={{ minWidth: 880 }}>
           <TableHead>
             <TableRow>
               <TableCell>Usuario</TableCell>
@@ -80,6 +82,7 @@ export default function UsersTable({ users, onReload, onToggleCandidate, onRevok
             ))}
           </TableBody>
         </Table>
+        </TableContainer>
       </CardContent>
     </Card>
   );

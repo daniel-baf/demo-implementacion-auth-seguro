@@ -8,6 +8,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableContainer,
   Typography,
 } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
@@ -22,7 +23,8 @@ export default function SessionsTable({ sessions, onRevoke }) {
         <Typography variant="h5" sx={{ mb: 2 }}>
           Sesiones (refresh tokens)
         </Typography>
-        <Table>
+        <TableContainer sx={{ overflowX: 'auto' }}>
+        <Table sx={{ minWidth: 840 }}>
           <TableHead>
             <TableRow>
               <TableCell>Usuario</TableCell>
@@ -58,6 +60,7 @@ export default function SessionsTable({ sessions, onRevoke }) {
             ))}
           </TableBody>
         </Table>
+        </TableContainer>
       </CardContent>
     </Card>
   );

@@ -9,6 +9,7 @@ import {
   TableCell,
   TableHead,
   TableRow,
+  TableContainer,
   Typography,
 } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
@@ -19,7 +20,7 @@ export default function ElectionsPanel({ elections, onCreateNew, onClose }) {
   return (
     <Card sx={{ backgroundColor: pastel.peach, mb: 4 }}>
       <CardContent sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: { xs: 'stretch', sm: 'center' }, gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
           <Typography variant="h5">Elecciones</Typography>
           <Button variant="contained" color="success" onClick={onCreateNew}>
             Nueva eleccion
@@ -28,7 +29,8 @@ export default function ElectionsPanel({ elections, onCreateNew, onClose }) {
         {elections.length === 0 ? (
           <Typography>No hay elecciones creadas.</Typography>
         ) : (
-          <Table>
+          <TableContainer sx={{ overflowX: 'auto' }}>
+          <Table sx={{ minWidth: 760 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Titulo</TableCell>
@@ -66,6 +68,7 @@ export default function ElectionsPanel({ elections, onCreateNew, onClose }) {
               ))}
             </TableBody>
           </Table>
+          </TableContainer>
         )}
       </CardContent>
     </Card>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Card, CardContent, Container, Tab, Tabs, Typography } from '@mui/material';
 import { pastel } from '../../shared/theme.js';
-import TopBar from '../../shared/components/TopBar.jsx';
+import AppShell from '../../shared/components/AppShell.jsx';
 import MfaPanel from '../../auth/components/MfaPanel.jsx';
 import ProfileTab from '../components/ProfileTab.jsx';
 import { getProfile, updateProfile } from '../services/settings-api.js';
@@ -51,9 +51,8 @@ export default function Settings() {
   }
 
   return (
-    <>
-      <TopBar />
-      <Container maxWidth="md" sx={{ py: 4 }}>
+    <AppShell>
+      <Container maxWidth="md" sx={{ py: { xs: 1, sm: 2 } }}>
         <Typography variant="h3" gutterBottom>
           Ajustes
         </Typography>
@@ -72,12 +71,14 @@ export default function Settings() {
           <Tabs
             value={tab}
             onChange={(_, v) => setTab(v)}
-            sx={{ borderBottom: '3px solid #0D0D0D' }}
+            variant="scrollable"
+            allowScrollButtonsMobile
+            sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
           >
             <Tab label="Metodos MFA" />
             <Tab label="Perfil" />
           </Tabs>
-          <CardContent sx={{ p: 3 }}>
+          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
             <TabPanel value={tab} index={0}>
               <MfaPanel onSuccess={showSuccess} onError={showError} />
             </TabPanel>
@@ -98,6 +99,6 @@ export default function Settings() {
           </CardContent>
         </Card>
       </Container>
-    </>
+    </AppShell>
   );
 }

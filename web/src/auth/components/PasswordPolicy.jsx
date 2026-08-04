@@ -9,7 +9,7 @@ export default function PasswordPolicy({ password }) {
           key={rule.label}
           variant="body2"
           fontWeight={700}
-          sx={{ color: rule.test(password) ? '#1B7A2D' : '#8A8A8A' }}
+          sx={{ color: rule.test(password) ? 'success.main' : 'text.disabled' }}
         >
           {rule.test(password) ? '\u2714' : '\u2716'} {rule.label}
         </Typography>

@@ -48,7 +48,7 @@ export default function DbInspector({ tables, selectedTable, tableData, onReload
                   {tableData.columns.map((c) => (
                     <TableCell key={c.name} sx={{ whiteSpace: 'nowrap', fontWeight: 700 }}>
                       {c.name}
-                      <Typography variant="caption" sx={{ display: 'block', color: '#666' }}>
+                      <Typography variant="caption" sx={{ display: 'block', color: 'text.secondary' }}>
                         {c.type}
                       </Typography>
                     </TableCell>
@@ -72,7 +72,7 @@ export default function DbInspector({ tables, selectedTable, tableData, onReload
                         title={String(row[c.name] ?? '')}
                       >
                         {row[c.name] === null ? (
-                          <Typography sx={{ color: '#999', fontStyle: 'italic' }}>
+                          <Typography sx={{ color: 'text.disabled', fontStyle: 'italic' }}>
                             NULL
                           </Typography>
                         ) : (

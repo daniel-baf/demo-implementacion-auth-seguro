@@ -21,12 +21,12 @@ export default function MfaTab({ methods, totpEnroll, totpCode, totpLabel, faceM
 
       {methods.map((m) => (
         <Card key={`${m.type}-${m.id}`} sx={{ mb: 2, backgroundColor: pastel.white }}>
-          <CardContent sx={{ p: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <CardContent sx={{ p: 2, display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, justifyContent: 'space-between', gap: 1.5, flexWrap: 'wrap' }}>
             <Box>
               <Chip size="small" label={TYPE_LABEL[m.type] || m.type.toUpperCase()}
                 sx={{ mr: 1, backgroundColor: TYPE_COLOR[m.type] || pastel.white }} />
               <Typography component="span" fontWeight={700}>{m.label}</Typography>
-              <Typography variant="body2" sx={{ color: '#666' }}>Agregado: {fmt(m.created_at)}</Typography>
+              <Typography variant="body2" sx={{ color: 'text.secondary' }}>Agregado: {fmt(m.created_at)}</Typography>
             </Box>
             <Button size="small" color="error" onClick={() => onDelete({ type: m.type, id: m.id, label: m.label })}>Eliminar</Button>
           </CardContent>
@@ -63,7 +63,7 @@ export default function MfaTab({ methods, totpEnroll, totpCode, totpLabel, faceM
           <CardContent sx={{ p: 3 }}>
             <Typography fontWeight={700} gutterBottom>Escanea este QR con tu app autenticadora</Typography>
             {totpEnroll.qrDataUrl && <Box component="img" src={totpEnroll.qrDataUrl} alt="QR TOTP"
-              sx={{ width: 200, height: 200, display: 'block', mx: 'auto', my: 2, border: '3px solid #0D0D0D', borderRadius: 2, backgroundColor: '#fff' }} />}
+              sx={{ width: { xs: 168, sm: 200 }, height: { xs: 168, sm: 200 }, display: 'block', mx: 'auto', my: 2, border: '1px solid #CBD5E1', borderRadius: 2, backgroundColor: '#fff' }} />}
             <Typography variant="body2" sx={{ wordBreak: 'break-all', textAlign: 'center', mb: 2 }}>
               Secreto manual: <strong>{totpEnroll.secret}</strong>
             </Typography>
@@ -71,7 +71,7 @@ export default function MfaTab({ methods, totpEnroll, totpCode, totpLabel, faceM
               <TextField label="Etiqueta" value={totpLabel} onChange={onTotpLabelChange} />
               <TextField label="Codigo de 6 digitos" value={totpCode} onChange={onTotpCodeChange}
                 inputProps={{ maxLength: 6, inputMode: 'numeric' }} required autoFocus />
-              <Box sx={{ display: 'flex', gap: 1 }}>
+              <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 <Button type="submit" variant="contained" color="success">Verificar y guardar</Button>
                 <Button onClick={onCancelTotp} sx={{ backgroundColor: pastel.white }}>Cancelar</Button>
               </Box>
