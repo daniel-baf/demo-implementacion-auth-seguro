@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Box, Button, ClickAwayListener, Fab, Fade, IconButton, Paper, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import InstallMobileOutlinedIcon from '@mui/icons-material/InstallMobileOutlined';
@@ -45,6 +46,13 @@ export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [iosEligible, setIosEligible] = useState(false);
   const [expanded, setExpanded] = useState(false);
+  const { pathname } = useLocation();
+
+  // This lives above <Routes>, so it survives navigation — and so did an open
+  // panel, which then sat on top of the screen the user had just moved to.
+  useEffect(() => {
+    setExpanded(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (isInstalled()) return undefined;
