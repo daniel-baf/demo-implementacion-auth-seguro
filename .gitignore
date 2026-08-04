@@ -24,3 +24,6 @@ coverage/
 .DS_Store
 .atl/
 .codegraph/
+
+# Playwright MCP scratch output
+.playwright-mcp/

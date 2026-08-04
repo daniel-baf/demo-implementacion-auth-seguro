@@ -5,6 +5,7 @@ import { register } from '../services/auth-api.js';
 import { pastel } from '../../shared/theme.js';
 import { isPolicyValid } from '../../shared/helpers/password-policy.js';
 import PasswordPolicy from '../components/PasswordPolicy.jsx';
+import AuthLayout from '../../shared/components/AuthLayout.jsx';
 
 export default function Register() {
   const navigate = useNavigate();
@@ -32,7 +33,7 @@ export default function Register() {
   }
 
   return (
-    <Box sx={{ minHeight: '100vh', display: 'grid', placeItems: 'center', p: { xs: 1.5, sm: 2 } }}>
+    <AuthLayout>
       <Card sx={{ maxWidth: 560, width: '100%', backgroundColor: pastel.lime }}>
         <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
           <Typography variant="h3" sx={{ fontSize: { xs: '1.8rem', sm: '2.2rem' } }} gutterBottom>Crear cuenta</Typography>
@@ -64,6 +65,6 @@ export default function Register() {
           </Box>
         </CardContent>
       </Card>
-    </Box>
+    </AuthLayout>
   );
 }

@@ -109,7 +109,10 @@ export default function Admin() {
 
   return (
     <AppShell>
-      <Container maxWidth="lg" sx={{ py: 1 }}>
+      {/* disableGutters because AppShell already pads the main region; the
+          Container's own 16px would stack on top of it and cost a phone a
+          further 32px of the 360px it has. */}
+      <Container maxWidth="lg" disableGutters sx={{ py: 1 }}>
         <Typography variant="h3" gutterBottom>
           Panel admin
         </Typography>

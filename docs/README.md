@@ -24,6 +24,7 @@ autenticación multifactor, autorización y ciclo de vida de tokens.
 | 07 | [Recuperación y preguntas de seguridad](./07-recuperacion-y-preguntas-de-seguridad.md) | El anti-patrón: por qué las preguntas de seguridad no son seguras |
 | 08 | [Stack tecnológico](./08-stack-tecnologico.md) | Qué se usó, qué alternativas había, qué se sacrificó |
 | 09 | [Limitaciones y deuda de seguridad](./09-limitaciones-y-deuda-de-seguridad.md) | Inventario honesto de lo que falta para producción |
+| 10 | [PWA — instalar en el teléfono](./10-pwa.md) | Cómo se empaqueta el frontend, qué cachea el service worker y qué nunca |
 
 ## Mapa mental de la demo
 

@@ -167,9 +167,12 @@ export default function FaceScanner({
             height: frameSize,
             objectFit: 'cover',
             borderRadius: '50%',
-            border: liveness === 'passed' ? '4px solid #4caf50' : '3px solid #0D0D0D',
+            // Palette tokens rather than literals: the old near-black ring was
+            // invisible against the dark theme's surfaces.
+            border: liveness === 'passed' ? '4px solid' : '3px solid',
+            borderColor: liveness === 'passed' ? 'success.main' : 'divider',
             backgroundColor: '#000',
-            transition: 'border 0.3s ease'
+            transition: 'border-color 0.3s ease'
           }}
         />
         {status !== 'ready' && status !== 'failed' && (

@@ -2,8 +2,34 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Notas Seguras — RBAC + ABAC + MFA</title>
+    <!-- viewport-fit=cover so the installed app paints under the notch. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Voto Seguro — RBAC + ABAC + MFA</title>
+    <meta
+      name="description"
+      content="Demo de votaciones con RBAC, ABAC, MFA (TOTP, passkeys, rostro) y revocación de sesiones en vivo."
+    />
+    <!-- Two tags, not one: the browser picks by media query, so the system UI
+         is already the right colour on the very first paint — before React
+         boots and ColorModeProvider can take over. They must stay in sync with
+         `background.default` in src/shared/theme.js. -->
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F6F4EF" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#171A1F" />
+
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <!-- iOS ignores the manifest for these two: it needs its own icon and the
+         standalone opt-in, or "Add to Home Screen" opens a plain Safari tab. -->
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- `default`, not `black-translucent`: translucent draws the app *under*
+         the status bar and forces white glyphs, which vanish against this
+         app's light surface. `default` keeps the bar opaque and legible in
+         both colour modes. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Voto Seguro" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

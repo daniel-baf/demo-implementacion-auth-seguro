@@ -7,6 +7,8 @@ import { electionsRoutes } from './elections/routes.jsx';
 import { settingsRoutes } from './settings/routes.jsx';
 import { adminRoutes } from './admin/routes.jsx';
 import { useColorMode } from './shared/theme-mode.jsx';
+import InstallPrompt from './shared/components/InstallPrompt.jsx';
+import OfflineBanner from './shared/components/OfflineBanner.jsx';
 
 function AuthThemeToggle() {
   const location = useLocation();
@@ -25,8 +27,10 @@ function AuthThemeToggle() {
       elevation={0}
       sx={{
         position: 'fixed',
-        top: 12,
-        right: 12,
+        // Offset from the inset, not the viewport edge: on a notched phone in
+        // standalone mode `top: 12` puts this button behind the status bar.
+        top: 'calc(env(safe-area-inset-top, 0px) + 12px)',
+        right: 'calc(env(safe-area-inset-right, 0px) + 12px)',
         zIndex: (theme) => theme.zIndex.tooltip,
         border: '1px solid',
         borderColor: 'divider',
@@ -46,7 +50,9 @@ function AuthThemeToggle() {
 export default function App() {
   return (
     <>
+      <OfflineBanner />
       <AuthThemeToggle />
+      <InstallPrompt />
       <Routes>
         {authRoutes}
         {electionsRoutes}
