@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Box, Button, ClickAwayListener, Fab, Fade, IconButton, Paper, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import InstallMobileOutlinedIcon from '@mui/icons-material/InstallMobileOutlined';
 import IosShareOutlinedIcon from '@mui/icons-material/IosShareOutlined';
-
-const DISMISSED_KEY = 'pwa-install-dismissed';
 
 /** True once the app is running from the home screen rather than a browser tab. */
 function isInstalled() {
@@ -37,23 +35,19 @@ function isIos() {
  * for the same thing without taking a band of usable space away from the page,
  * and the explanation moves into the panel it opens on tap.
  *
- * A dismissal is remembered, because re-asking on every visit is how install
- * prompts train people to ignore them.
+ * The bubble itself is not dismissable: closing the panel with its × only
+ * collapses the panel and leaves the button, so the offer stays reachable
+ * instead of being spent on one accidental tap. Nothing is persisted — the
+ * only things that retire the bubble are an actual install and the browser no
+ * longer considering the app installable.
  */
 export default function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
   const [iosEligible, setIosEligible] = useState(false);
   const [expanded, setExpanded] = useState(false);
 
-  const dismiss = useCallback(() => {
-    localStorage.setItem(DISMISSED_KEY, '1');
-    setDeferredPrompt(null);
-    setIosEligible(false);
-    setExpanded(false);
-  }, []);
-
   useEffect(() => {
-    if (isInstalled() || localStorage.getItem(DISMISSED_KEY)) return undefined;
+    if (isInstalled()) return undefined;
 
     function onBeforeInstallPrompt(event) {
       // Without this the browser shows its own mini-infobar and the event's
@@ -65,7 +59,6 @@ export default function InstallPrompt() {
     // Clears the bubble the moment the install completes, so it does not hang
     // around in the tab the user installed from.
     function onInstalled() {
-      localStorage.setItem(DISMISSED_KEY, '1');
       setDeferredPrompt(null);
       setIosEligible(false);
       setExpanded(false);
@@ -89,10 +82,10 @@ export default function InstallPrompt() {
     if (!deferredPrompt) return;
     setExpanded(false);
     deferredPrompt.prompt();
-    const { outcome } = await deferredPrompt.userChoice;
-    // The event is single-use either way; a decline is also an answer worth
-    // remembering rather than re-asking next visit.
-    if (outcome === 'dismissed') localStorage.setItem(DISMISSED_KEY, '1');
+    await deferredPrompt.userChoice;
+    // Cleared whatever the answer was, because the event is single-use: a
+    // second prompt() on it throws. Declining is not remembered anywhere, so
+    // the bubble comes back as soon as the browser re-fires the event.
     setDeferredPrompt(null);
   }
 
@@ -151,8 +144,8 @@ export default function InstallPrompt() {
                 )}
               </Box>
               <IconButton
-                aria-label="No volver a mostrar"
-                onClick={dismiss}
+                aria-label="Cerrar"
+                onClick={() => setExpanded(false)}
                 size="small"
                 sx={{ color: 'text.secondary', flexShrink: 0, mt: -0.5, mr: -0.5 }}
               >
@@ -165,7 +158,11 @@ export default function InstallPrompt() {
         <Fab
           color="primary"
           size="medium"
-          aria-label={expanded ? 'Cerrar' : 'Instalar la aplicacion'}
+          // Deliberately stable rather than flipping to "Cerrar" when open:
+          // the panel's own × already carries that label, and two buttons
+          // announcing "Cerrar" gave screen readers no way to tell them apart.
+          // aria-expanded is what conveys the open/closed state.
+          aria-label="Instalar la aplicacion"
           aria-expanded={expanded}
           // The bubble only ever toggles the panel; the install itself is a
           // labelled button inside it. Installing straight from the bubble
